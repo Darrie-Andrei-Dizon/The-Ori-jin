@@ -248,10 +248,104 @@
     }, (msg) => { root.innerHTML = `<p class="text-body-md text-primary text-center py-10">${esc(msg)}</p>`; });
   }
 
+  // ---------- checkout: order summary + delivery/pick-up ----------
+  const SETTINGS_KEY = 'orijin_settings';
+  const MODE_KEY = 'orijin_mode';
+
+  async function loadDeliveryFee() {
+    try {
+      const c = JSON.parse(sessionStorage.getItem(SETTINGS_KEY) || 'null');
+      if (c) return Number(c.deliveryFee) || 0;
+    } catch (e) {}
+    try {
+      const res = await OrijinAPI.getSettings();
+      if (res.ok) {
+        try { sessionStorage.setItem(SETTINGS_KEY, JSON.stringify(res.settings)); } catch (e) {}
+        return Number(res.settings.deliveryFee) || 0;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  function initCheckout() {
+    const list = $('#summaryItems');
+    if (!list) return;
+    const modeButtons = document.querySelectorAll('[data-mode]');
+    const addressField = $('#addressField');
+    let products = [];
+    let deliveryFee = 0;
+    let mode = 'Delivery';
+    try { mode = sessionStorage.getItem(MODE_KEY) === 'Pickup' ? 'Pickup' : 'Delivery'; } catch (e) {}
+
+    const ON = 'bg-primary text-on-primary py-2 px-3 rounded-full font-headline text-body-md flex items-center justify-center gap-2 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary';
+    const OFF = 'border-2 border-primary text-primary py-2 px-3 rounded-full font-headline text-body-md flex items-center justify-center gap-2 bg-surface active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary';
+    const DOT_ON = '<span class="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span></span>';
+    const DOT_OFF = '<span class="w-3.5 h-3.5 rounded-full border-2 border-primary"></span>';
+
+    function drawMode() {
+      modeButtons.forEach((b) => {
+        const on = b.dataset.mode === mode;
+        b.className = on ? ON : OFF;
+        b.setAttribute('aria-pressed', String(on));
+        b.innerHTML = (on ? DOT_ON : DOT_OFF) + `<span>${b.dataset.mode === 'Pickup' ? 'Pick-up' : 'Delivery'}</span>`;
+      });
+      if (addressField) addressField.hidden = mode !== 'Delivery';
+    }
+
+    function drawSummary() {
+      const byId = {};
+      products.forEach((p) => { byId[p.id] = p; });
+      // Drop items that are no longer on the menu
+      const cart = Cart.get().filter((i) => byId[i.id]);
+      if (cart.length !== Cart.get().length) Cart.save(cart);
+
+      if (!cart.length) {
+        list.innerHTML = `<p class="text-body-md text-white/90 italic">Your cart is empty. <a href="menu.html" class="underline font-bold text-secondary">Browse the menu</a></p>`;
+      } else {
+        list.innerHTML = cart.map((i) => {
+          const p = byId[i.id];
+          const img = p.images.length
+            ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}" class="w-14 h-14 rounded-2xl object-cover border border-white/20">`
+            : `<div class="w-14 h-14 rounded-2xl border border-white/20"></div>`;
+          return `
+            <div class="flex items-center justify-between gap-3" data-line="${esc(p.id)}">
+              <div class="flex items-center gap-3">
+                ${img}
+                <div>
+                  <h3 class="font-headline text-title-md text-white leading-tight">${esc(p.name)}</h3>
+                  <span class="text-body-xs text-secondary font-body">Qty ${i.qty} × ${peso(p.price)}</span>
+                </div>
+              </div>
+              <span class="font-title text-title-md text-white font-semibold">${peso(p.price * i.qty)}</span>
+            </div>`;
+        }).join('');
+      }
+
+      const subtotal = cart.reduce((s, i) => s + byId[i.id].price * i.qty, 0);
+      const fee = mode === 'Delivery' && cart.length ? deliveryFee : 0;
+      $('#summarySubtotal').textContent = peso(subtotal);
+      $('#summaryFee').textContent = peso(fee);
+      $('#summaryTotal').textContent = peso(subtotal + fee);
+    }
+
+    modeButtons.forEach((b) => b.addEventListener('click', () => {
+      mode = b.dataset.mode;
+      try { sessionStorage.setItem(MODE_KEY, mode); } catch (e) {}
+      drawMode();
+      drawSummary();
+    }));
+    drawMode();
+
+    loadDeliveryFee().then((fee) => { deliveryFee = fee; if (products.length) drawSummary(); });
+    loadProducts((p) => { products = p; drawSummary(); },
+      (msg) => { list.innerHTML = `<p class="text-body-md text-white/90 italic">${esc(msg)}</p>`; });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     updateCartCount();
     initHome();
     initMenu();
     initProduct();
+    initCheckout();
   });
 })();
