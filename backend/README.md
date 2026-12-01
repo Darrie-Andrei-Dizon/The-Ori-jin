@@ -27,7 +27,9 @@ The backend is a Google Sheet + Google Apps Script web app. The Sheet is the dat
 
 - **Products**: one row per item. The code finds columns by header name, so columns can be moved. Running `setup()` again adds any missing columns and keeps existing data.
 - **Orders**: one row per order. `onEdit` stamps **Paid At**, **Ready At** and **Completed At** when **Status** changes. **Items JSON** is hidden and used by tracking.
-- **Settings**: `SHOP_NAME`, `DELIVERY_FEE`, `NOTIFY_EMAIL`, `PAYMENT_INSTRUCTIONS`.
+- **Settings**: `SHOP_NAME`, `DELIVERY_FEE`, `NOTIFY_EMAIL`, `PAYMENT_INSTRUCTIONS`, `STATUS_EMAILS`.
+
+**Status emails.** Simple `onEdit` triggers can't send email, so `setup()` also runs `installTriggers()`, which creates an installable onEdit trigger for `onOrderStatusChange`. It emails the customer when **Status** changes to For Baking, For Delivery / Ready for Pickup, Delivered / Picked Up or Cancelled, and records it in **Last Emailed Status** so the same status is never emailed twice. Emails are sent from the account that ran `setup()`. Free Gmail accounts can send about 100 emails a day, and each order can use up to 5 (placement, Jin's notice, 3 status updates).
 
 Products are cached for 5 minutes; any edit to the Products tab clears the cache, and so does **ORIJIN → Update the website now**. Orders always read fresh prices and stock.
 

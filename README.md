@@ -102,7 +102,7 @@ Once it's live, this is how an order works:
 
 1. A customer places an order. It appears as a new row in the **Orders** tab, you get an email (if `NOTIFY_EMAIL` is set), and the customer gets an email with their order number, for example **OJ00001**.
 2. The customer pays using your `PAYMENT_INSTRUCTIONS`.
-3. You move the order along by changing the **Status** dropdown. The time stamps fill in by themselves, and the customer sees each step when they track their order.
+3. You move the order along by changing the **Status** dropdown. The time stamps fill in by themselves, the customer gets an email for each step, and they can also see each step when they track their order.
 
 | Change Status to… | When |
 | --- | --- |
@@ -126,6 +126,7 @@ In the **Settings** tab, edit the **Value** column only:
 | `DELIVERY_FEE` | Added to delivery orders, in pesos. Pick-up orders have no fee |
 | `NOTIFY_EMAIL` | Where new-order emails go. Leave it blank to turn them off |
 | `PAYMENT_INSTRUCTIONS` | How customers should pay you, shown in their confirmation email |
+| `STATUS_EMAILS` | `Yes` emails the customer each time you change an order's Status. `No` turns these emails off |
 
 ---
 
@@ -154,6 +155,7 @@ You can update prices, stock, descriptions and order statuses from the **Google 
 | I can't see the ORIJIN menu | Refresh the Sheet and wait a few seconds. It only appears on a computer, not the phone app. |
 | Google says "This app isn't verified" | This is normal for your own shop tools. Click **Advanced → Go to… (unsafe) → Allow**. It only asks once. |
 | A product disappeared | Check that **Hidden** isn't ticked and that the row has both an **ID** and a **Name**. |
+| A customer didn't get a status email | Check that `STATUS_EMAILS` is `Yes` and the order has the right email. Each status is emailed only once; the **Last Emailed Status** column shows the last one sent. |
 | A customer can't order an item | Check that **Stock** isn't **Sold out** and that it has a **Price**. |
 | The website won't load at all | Contact the team. |
 

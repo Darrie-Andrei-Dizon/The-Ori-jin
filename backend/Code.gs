@@ -51,7 +51,7 @@ const PRODUCTS_CACHE_SECONDS = 300; // cleared instantly whenever Products is ed
 
 const ORDER_HEADERS = ['Order ID', 'Placed At', 'Name', 'Mobile', 'Email', 'Mode', 'Address',
   'Items', 'Subtotal (PHP)', 'Delivery Fee (PHP)', 'Total (PHP)', 'Status',
-  'Paid At', 'Ready At', 'Completed At', 'Customer Notes', 'Internal Notes', 'Items JSON'];
+  'Paid At', 'Ready At', 'Completed At', 'Customer Notes', 'Internal Notes', 'Items JSON', 'Last Emailed Status'];
 
 const CATEGORIES = ['Bread', 'Cookies', 'Cakes', 'More'];
 const STOCK = ['In stock', 'Low stock', 'Sold out'];
@@ -400,6 +400,94 @@ Total: PHP ${o.total}
 Open the Orders sheet to update the status.`);
 }
 
+// ===== Status-change emails ==============================================
+// When Jin changes an order's Status, the customer gets an email.
+// Runs from an INSTALLABLE trigger (created by setup / installTriggers),
+// because the automatic onEdit trigger is not allowed to send email.
+
+function onOrderStatusChange(e) {
+  if (!e || !e.range) return;
+  const sh = e.range.getSheet();
+  if (sh.getName() !== SHEETS.ORDERS || e.range.getRow() < 2) return;
+  if (String(getSetting_('STATUS_EMAILS')).toLowerCase() === 'no') return;
+
+  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  const statusCol = headers.indexOf('Status') + 1;
+  const sentCol = headers.indexOf('Last Emailed Status') + 1;
+  const first = e.range.getColumn(), last = first + e.range.getNumColumns() - 1;
+  if (!statusCol || statusCol < first || statusCol > last) return;
+
+  for (let i = 0; i < e.range.getNumRows(); i++) {
+    const row = e.range.getRow() + i;
+    const values = sh.getRange(row, 1, 1, headers.length).getValues()[0];
+    const order = {};
+    headers.forEach((h, k) => order[h] = values[k]);
+    const status = order['Status'];
+    if (!status || status === STATUS.PAYMENT) continue;          // placement email already covers this
+    if (sentCol && order['Last Emailed Status'] === status) continue; // already told the customer
+    if (!order['Email']) continue;
+    try {
+      emailStatus_(order);
+      if (sentCol) sh.getRange(row, sentCol).setValue(status);
+    } catch (err) {
+      console.warn('Status email failed for ' + order['Order ID'] + ': ' + err);
+    }
+  }
+}
+
+function statusMessage_(status, mode, id) {
+  const delivery = mode === 'Delivery';
+  switch (status) {
+    case STATUS.BAKING:
+      return { subject: `Payment received – order ${id} is being baked`,
+        text: 'We have received your payment and your order is now being baked!' };
+    case STATUS.READY:
+      return delivery
+        ? { subject: `Order ${id} is out for delivery`, text: 'Your order is baked, packed and on its way to you.' }
+        : { subject: `Order ${id} is ready for pick-up`, text: 'Your order is baked, packed and ready for pick-up.' };
+    case STATUS.DONE:
+      return { subject: `Thank you! Order ${id} ${delivery ? 'delivered' : 'picked up'}`,
+        text: `Your order has been ${delivery ? 'delivered' : 'picked up'}. Thank you for ordering, and enjoy!` };
+    case STATUS.CANCELLED:
+      return { subject: `Order ${id} has been cancelled`,
+        text: 'Your order has been cancelled. If you have questions, please reply to this email.' };
+  }
+  return null;
+}
+
+function emailStatus_(o) {
+  const msg = statusMessage_(o['Status'], o['Mode'], o['Order ID']);
+  if (!msg) return;
+  const shop = getSetting_('SHOP_NAME') || 'ORIJIN';
+  MailApp.sendEmail({
+    to: String(o['Email']),
+    name: shop,
+    subject: `${shop}: ${msg.subject}`,
+    body:
+`Hi ${o['Name']},
+
+${msg.text}
+
+Order number: ${o['Order ID']}
+Items: ${o['Items']}
+Total: PHP ${o['Total (PHP)']}
+Status: ${o['Status']}
+
+You can track your order on our website with your order number and this email.
+
+${shop}`
+  });
+}
+
+// Creates the trigger above. Safe to run more than once.
+function installTriggers() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === 'onOrderStatusChange')
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('onOrderStatusChange').forSpreadsheet(ss).onEdit().create();
+}
+
 // ===== Settings ==========================================================
 
 function getSetting_(key) {
@@ -449,8 +537,9 @@ function setup() {
     o = ss.insertSheet(SHEETS.ORDERS);
     o.getRange(1, 1, 1, ORDER_HEADERS.length).setValues([ORDER_HEADERS]);
   }
+  ensureHeaders_(o, ORDER_HEADERS);
   o.setFrozenRows(1);
-  o.getRange(1, 1, 1, ORDER_HEADERS.length).setFontWeight('bold');
+  o.getRange(1, 1, 1, o.getLastColumn()).setFontWeight('bold');
   o.getRange('L2:L').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS_LIST, true).build());
   o.getRange('B2:B').setNumberFormat('mmm d, yyyy h:mm am/pm');
   o.getRange('M2:O').setNumberFormat('mmm d, yyyy h:mm am/pm');
@@ -470,6 +559,11 @@ function setup() {
     s.getRange('A1:B1').setFontWeight('bold');
     s.setColumnWidth(2, 420);
   }
+  // Add any newer settings to an existing Settings tab
+  const haveKeys = s.getDataRange().getValues().map(r => r[0]);
+  [['STATUS_EMAILS', 'Yes']].forEach(kv => { if (haveKeys.indexOf(kv[0]) < 0) s.appendRow(kv); });
+
+  installTriggers();
 
   const def = ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
