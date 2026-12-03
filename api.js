@@ -1,7 +1,7 @@
 // ORIJIN – front-end helper for the Apps Script backend.
 // Add to every page that needs data:  <script src="api.js"></script>
 
-const ORIJIN_API = 'https://script.google.com/macros/s/AKfycbz1AVVubBxzxRaVYmQmpioiHvoZfBDKcUAbLG6vdz4f1zB7O4QF9sJhhAAYa_ND-22E/exec'; // ends in /exec
+const ORIJIN_API = 'https://script.google.com/macros/s/AKfycbw5z4UZ5HIXyCMRwg970PsVP3z4f_sSKHYmnJRGxKe3oosBz8LjAQHOjNyQhQbbH9XI/exec'; // ends in /exec
 
 async function apiGet(params) {
   const res = await fetch(ORIJIN_API + '?' + new URLSearchParams(params));
