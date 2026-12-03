@@ -141,17 +141,20 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <div class="grid grid-cols-2 gap-2">
             <div>
               <span class="block text-body-xs text-primary italic mb-1">Full Name</span>
-              <input type="text" placeholder="Full Name" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <input type="text" id="nameInput" name="name" autocomplete="name" maxlength="80" placeholder="Full Name" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <p data-error-for="name" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
             </div>
             <div>
               <span class="block text-body-xs text-primary italic mb-1">Mobile Number</span>
-              <input type="tel" placeholder="09XX XXX XXXX" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <input type="tel" id="mobileInput" name="mobile" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="09XX XXX XXXX" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <p data-error-for="mobile" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
             </div>
           </div>
 
           <div>
             <span class="block text-body-xs text-primary italic mb-1">Email (for your confirmation)</span>
-            <input type="email" placeholder="youremail@email.com" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <input type="email" id="emailInput" name="email" autocomplete="email" maxlength="120" placeholder="youremail@email.com" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <p data-error-for="email" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
           </div>
 
           <p class="text-body-xs text-primary mt-1">
@@ -180,6 +183,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <div id="addressField">
             <span class="block text-body-xs text-primary italic mb-1">Delivery Address</span>
             <input type="text" id="addressInput" name="address" autocomplete="street-address" placeholder="Street, Barangay, City" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <p data-error-for="address" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
           </div>
 
           <div class="bg-secondary/60 rounded-xl p-2.5 text-body-xs text-primary leading-tight">
@@ -190,8 +194,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <!-- 3. Payment Panel -->
         <section class="border-2 border-primary rounded-3xl p-4 bg-surface flex flex-col gap-3">
           <h2 class="font-headline text-headline-md text-primary">Payment</h2>
-          <div class="border-2 border-dashed border-primary rounded-2xl py-6 px-4 text-center bg-surface-variant/40">
-            <span class="font-headline text-title-md text-primary italic">Payment service form here</span>
+          <div class="border-2 border-dashed border-primary rounded-2xl py-4 px-4 bg-surface-variant/40 flex flex-col gap-1.5">
+            <span class="font-title text-body-xs text-primary font-bold">How to pay</span>
+            <p id="paymentInfo" class="text-body-xs text-primary">Loading payment details…</p>
+            <p class="text-body-xs text-primary italic">Your order is saved as <b>For Payment</b>. We start baking once Jin confirms your payment.</p>
           </div>
         </section>
 
@@ -218,9 +224,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
           </div>
 
-          <a href="confirmation.html" class="bg-secondary text-on-secondary py-3 px-6 rounded-full font-headline text-headline-sm text-center shadow-md active:scale-95 transition-transform hover:opacity-95 focus-visible:ring-2 focus-visible:ring-secondary">
+          <button type="button" id="placeOrderBtn" class="w-full bg-secondary text-on-secondary py-3 px-6 rounded-full font-headline text-headline-sm text-center shadow-md active:scale-95 transition-transform hover:opacity-95 focus-visible:ring-2 focus-visible:ring-secondary disabled:opacity-60 disabled:cursor-wait">
             Pay and place order
-          </a>
+          </button>
+          <p id="formError" class="hidden bg-white text-[#B3261E] text-body-xs font-bold rounded-2xl px-3 py-2" role="alert"></p>
 
           <p class="text-body-xs text-white/90 italic text-center text-balance">
             If payment fails, your order stays on hold and you can try again
