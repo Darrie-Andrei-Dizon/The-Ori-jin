@@ -29,7 +29,8 @@ const OrijinAPI = {
   /** -> { ok, settings: { shopName, deliveryFee, paymentInstructions } } */
   getSettings: () => apiGet({ action: 'settings' }),
 
-  /** details = { name, mobile, email, mode: 'Delivery'|'Pickup', address, notes }
+  /** details = { name, mobile, email, mode: 'Delivery'|'Pickup', address, notes, fulfillmentDate: 'yyyy-MM-dd',
+   *              payment?: { ref, image: { type, data } } }
    *  items   = [{ id: 'P001', qty: 2 }, ...]   (prices are calculated by the server)
    *  -> { ok, order: { orderId, items, subtotal, deliveryFee, total, status, ... } }
    *  or { ok: false, error, errors[] } */
@@ -37,7 +38,11 @@ const OrijinAPI = {
 
   /** -> { ok, order: { orderId, mode, status, cancelled, items, total,
    *                    steps: [{ key, label, done, at }] x4 } } */
-  trackOrder: (orderId, email) => apiGet({ action: 'track', orderId, email })
+  trackOrder: (orderId, email) => apiGet({ action: 'track', orderId, email }),
+
+  /** payment = { ref: 'GCash reference', image: { type: 'image/jpeg', data: '<base64>' } }
+   *  -> { ok } or { ok: false, error } */
+  submitPayment: (orderId, email, payment) => apiPost({ action: 'submitPayment', orderId, email, payment })
 };
 
 // ---- Cart (kept in the browser between pages) ----------------------------
