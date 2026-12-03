@@ -27,7 +27,10 @@ The backend is a Google Sheet + Google Apps Script web app. The Sheet is the dat
 
 - **Products**: one row per item. The code finds columns by header name, so columns can be moved. Running `setup()` again adds any missing columns and keeps existing data.
 - **Orders**: one row per order. `onEdit` stamps **Paid At**, **Ready At** and **Completed At** when **Status** changes. **Items JSON** is hidden and used by tracking.
-- **Settings**: `SHOP_NAME`, `DELIVERY_FEE`, `NOTIFY_EMAIL`, `PAYMENT_INSTRUCTIONS`.
+- **Settings**: `SHOP_NAME`, `DELIVERY_FEE`, `NOTIFY_EMAIL`, `PAYMENT_INSTRUCTIONS`, `LOW_STOCK_AT`, `FULFILLMENT_DATES`, `BOOKING_DAYS_AHEAD`, `CUTOFF_HOURS`.
+- **Dashboard**: rebuilt by `refreshDashboard_()` after each order, status change, payment upload, or ORIJIN → Refresh dashboard.
+
+**API.** GET `products`, `product`, `settings` (includes open `fulfillmentDates`), `track`. POST `placeOrder` (validates fields, open date, stock and optional `payment`; reserves stock inside a script lock) and `submitPayment` (order number + email; only while For Payment). Payment screenshots are saved to the deployer's Drive folder *ORIJIN Payment Proofs* (private).
 
 Products are cached for 5 minutes; any edit to the Products tab clears the cache, and so does **ORIJIN → Update the website now**. Orders always read fresh prices and stock.
 

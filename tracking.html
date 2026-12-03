@@ -130,6 +130,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         Order #…
       </div>
       <p id="trkCancelled" hidden class="text-body-md font-bold text-[#B3261E] text-center">This order was cancelled.</p>
+      <p id="trkDate" class="text-body-xs text-primary text-center -mt-2"></p>
+      <div id="trkPay" hidden class="w-full border-2 border-dashed border-primary rounded-3xl p-4 bg-surface-variant/40 flex flex-col gap-2"></div>
 
       <!-- Items Mini List -->
       <div id="trkItems" class="w-full flex flex-col gap-3 py-2 border-b border-primary/20">

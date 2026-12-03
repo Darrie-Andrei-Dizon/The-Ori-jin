@@ -23,7 +23,7 @@
 
 // ===== Configuration =====================================================
 
-const SHEETS = { PRODUCTS: 'Products', ORDERS: 'Orders', SETTINGS: 'Settings' };
+const SHEETS = { PRODUCTS: 'Products', ORDERS: 'Orders', SETTINGS: 'Settings', DASHBOARD: 'Dashboard' };
 
 // Column order is what Jin sees. The code finds columns by NAME, so columns can be moved.
 const PRODUCT_HEADERS = ['ID', 'Name', 'Category', 'Price (PHP)', 'Stock', 'Quantity Available', 'Short Description',
@@ -53,15 +53,25 @@ const PRODUCTS_CACHE_SECONDS = 300; // cleared instantly whenever Products is ed
 const ORDER_HEADERS = ['Order ID', 'Placed At', 'Name', 'Mobile', 'Email', 'Mode', 'Address',
   'Items', 'Subtotal (PHP)', 'Delivery Fee (PHP)', 'Total (PHP)', 'Status',
   'Paid At', 'Ready At', 'Completed At', 'Customer Notes', 'Internal Notes', 'Items JSON',
-  'Stock Returned', 'Last Emailed Status', 'Last Emailed At'];
+  'Stock Returned', 'Last Emailed Status', 'Last Emailed At',
+  'Fulfillment Date', 'Payment Ref', 'Payment Proof', 'Payment Submitted At'];
 
 const DEFAULT_SETTINGS = [
   ['SHOP_NAME', 'ORIJIN'],
   ['DELIVERY_FEE', 80],
   ['NOTIFY_EMAIL', ''],
-  ['PAYMENT_INSTRUCTIONS', 'Send payment via GCash to 09XX XXX XXXX and reply with your screenshot.'],
-  ['LOW_STOCK_AT', 5]
+  ['PAYMENT_INSTRUCTIONS', 'Send payment via GCash to 09XX XXX XXXX (Jin), then add your reference number and screenshot.'],
+  ['LOW_STOCK_AT', 5],
+  // Which dates customers can pick. Blank = every day for the next BOOKING_DAYS_AHEAD days.
+  // Or list dates, e.g. 2026-12-10, 2026-12-12
+  ['FULFILLMENT_DATES', ''],
+  ['BOOKING_DAYS_AHEAD', 14],
+  // Preorder cut-off: orders for a date close this many hours before that day starts
+  ['CUTOFF_HOURS', 24]
 ];
+
+const PAYMENT_FOLDER_NAME = 'ORIJIN Payment Proofs';
+const MAX_PROOF_BYTES = 5 * 1024 * 1024;
 
 const CATEGORIES = ['Bread', 'Cookies', 'Cakes', 'More'];
 const STOCK = ['In stock', 'Low stock', 'Sold out'];
@@ -99,6 +109,7 @@ function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (body.action === 'placeOrder') return json_(placeOrder_(body));
+    if (body.action === 'submitPayment') return json_(submitPayment_(body));
     return json_({ ok: false, error: 'Unknown action' });
   } catch (err) {
     return json_({ ok: false, error: 'Server error: ' + err.message });
@@ -254,6 +265,11 @@ function placeOrder_(b) {
   if (!mode) errors.push('Choose Delivery or Pick-up.');
   if (mode === 'Delivery' && !address) errors.push('Delivery address is required.');
   if (!Array.isArray(b.items) || b.items.length === 0) errors.push('Your cart is empty.');
+  const fulfillmentDate = String(b.fulfillmentDate || '').trim();
+  if (openFulfillmentDates_().indexOf(fulfillmentDate) < 0)
+    errors.push(fulfillmentDate ? 'That date is no longer open for preorders. Please pick another date.' : 'Please pick a ' + (mode === 'Pick-up' ? 'pick-up' : 'delivery') + ' date.');
+  const pay = checkPayment_(b.payment);
+  if (pay.error) errors.push(pay.error);
   if (errors.length) return { ok: false, error: errors.join(' '), errors: errors };
 
   // ---- Price the cart on the SERVER (never trust prices sent by the browser)
@@ -310,16 +326,25 @@ function placeOrder_(b) {
       'Email': safe_(email), 'Mode': mode, 'Address': safe_(address),
       'Items': lines.map(l => l.qty + 'x ' + l.name).join(', '),
       'Subtotal (PHP)': subtotal, 'Delivery Fee (PHP)': deliveryFee, 'Total (PHP)': total,
-      'Status': STATUS.PAYMENT, 'Customer Notes': safe_(notes), 'Items JSON': JSON.stringify(lines)
+      'Status': STATUS.PAYMENT, 'Customer Notes': safe_(notes), 'Items JSON': JSON.stringify(lines),
+      'Fulfillment Date': "'" + fulfillmentDate
     });
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
 
+  // Payment proof (optional at checkout; can also be sent later from the tracking page)
+  let paymentSubmitted = false, paymentError = '';
+  if (pay.ref) {
+    try { savePayment_(orderId, pay); paymentSubmitted = true; }
+    catch (err) { paymentError = 'Your order was placed, but the payment screenshot did not upload. Please send it from the tracking page.'; }
+  }
+
   const order = { orderId, placedAt: placedAt.toISOString(), name, mobile, email, mode,
     address: mode === 'Delivery' ? address : '', items: lines, subtotal, deliveryFee, total,
-    status: STATUS.PAYMENT };
+    status: STATUS.PAYMENT, fulfillmentDate, paymentSubmitted, paymentError };
+  try { refreshDashboard_(); } catch (err) { console.warn('Dashboard refresh failed: ' + err); }
 
   // Emails are best-effort: an email failure must never lose the order
   try { emailCustomer_(order); } catch (err) { console.warn('Customer email failed: ' + err); }
@@ -340,6 +365,155 @@ function nextOrderId_() {
   n += 1;
   props.setProperty('ORDER_COUNTER', String(n));
   return 'OJ' + String(n).padStart(5, '0');
+}
+
+// ===== Fulfillment dates & preorder cut-off ==============================
+
+function tz_() { return Session.getScriptTimeZone() || 'Asia/Manila'; }
+
+// Dates (yyyy-MM-dd) a customer can still choose right now
+function openFulfillmentDates_() {
+  const cutoffH = Number(getSetting_('CUTOFF_HOURS'));
+  const cutoffMs = (isNaN(cutoffH) ? 24 : cutoffH) * 3600 * 1000;
+  // A date is open only if its start (midnight) is at least CUTOFF_HOURS away
+  const earliest = Utilities.formatDate(new Date(Date.now() + cutoffMs - 1), tz_(), 'yyyy-MM-dd');
+  const listed = String(getSetting_('FULFILLMENT_DATES') || '').split(/[,\n]/)
+    .map(d => normDate_(d)).filter(Boolean);
+  let dates;
+  if (listed.length) {
+    dates = listed;
+  } else {
+    const days = Number(getSetting_('BOOKING_DAYS_AHEAD')) || 14;
+    dates = [];
+    for (let i = 0; i <= days; i++) dates.push(Utilities.formatDate(new Date(Date.now() + i * 864e5), tz_(), 'yyyy-MM-dd'));
+  }
+  return dates.filter(d => d > earliest).filter((d, i, a) => a.indexOf(d) === i).sort();
+}
+
+function normDate_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd');
+  const m = String(v || '').trim().replace(/^'/, '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : '';
+}
+
+// ===== Payment proof (GCash screenshot + reference number) ===============
+
+// Both are needed together. Returns {} when nothing was sent, {error} when invalid.
+function checkPayment_(p) {
+  if (!p || (!p.ref && !p.image)) return {};
+  const ref = String(p.ref || '').replace(/\s/g, '');
+  if (!/^[A-Za-z0-9-]{4,30}$/.test(ref)) return { error: 'Enter the reference number from your GCash or bank receipt.' };
+  const img = p.image || {};
+  if (!img.data || !/^image\/(png|jpe?g|webp|heic|heif)$/i.test(img.type || '')) return { error: 'Attach a screenshot of your payment (a photo file).' };
+  const bytes = Utilities.base64Decode(String(img.data).replace(/^data:[^,]+,/, ''));
+  if (bytes.length > MAX_PROOF_BYTES) return { error: 'The screenshot is too large (max 5 MB).' };
+  return { ref: ref, bytes: bytes, type: img.type };
+}
+
+// Saves the screenshot to Jin's private Drive folder and records it on the order
+function savePayment_(orderId, pay) {
+  const ext = /png/i.test(pay.type) ? 'png' : /webp/i.test(pay.type) ? 'webp' : 'jpg';
+  const file = paymentFolder_().createFile(Utilities.newBlob(pay.bytes, pay.type, orderId + '-payment.' + ext));
+  updateOrder_(orderId, {
+    'Payment Ref': "'" + pay.ref,
+    'Payment Proof': file.getUrl(),
+    'Payment Submitted At': new Date()
+  });
+}
+
+function paymentFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('PAYMENT_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
+  const it = DriveApp.getFoldersByName(PAYMENT_FOLDER_NAME);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(PAYMENT_FOLDER_NAME);
+  props.setProperty('PAYMENT_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+// Customer sends proof after ordering (tracking page). Needs order number + email.
+function submitPayment_(b) {
+  const id = String(b.orderId || '').trim().toUpperCase().replace(/^#/, '');
+  const em = String(b.email || '').trim().toLowerCase();
+  const r = readRows_(SHEETS.ORDERS).find(x =>
+    String(x['Order ID']).toUpperCase() === id && String(x['Email']).toLowerCase() === em);
+  if (!r) return { ok: false, error: 'No order found with that order number and email.' };
+  if (r['Status'] !== STATUS.PAYMENT) return { ok: false, error: 'This order is no longer waiting for payment.' };
+  const pay = checkPayment_(b.payment);
+  if (pay.error) return { ok: false, error: pay.error };
+  if (!pay.ref) return { ok: false, error: 'Enter the reference number and attach the screenshot.' };
+  savePayment_(r['Order ID'], pay);
+  try { refreshDashboard_(); } catch (err) {}
+  const to = getSetting_('NOTIFY_EMAIL');
+  if (to) { try { MailApp.sendEmail(to, 'Payment proof for ' + r['Order ID'], 'Reference: ' + pay.ref + '\nTotal: PHP ' + r['Total (PHP)'] + '\nOpen the Orders tab to check it.'); } catch (err) {} }
+  return { ok: true };
+}
+
+// Updates named columns on one order's row
+function updateOrder_(orderId, obj) {
+  const sh = sheet_(SHEETS.ORDERS);
+  const data = sh.getDataRange().getValues();
+  const h = data[0], idC = h.indexOf('Order ID');
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][idC]) === orderId) {
+      Object.keys(obj).forEach(k => { const c = h.indexOf(k); if (c >= 0) sh.getRange(i + 1, c + 1).setValue(obj[k]); });
+      return true;
+    }
+  }
+  return false;
+}
+
+// ===== Dashboard tab: orders grouped by status + what to bake per date ====
+
+function refreshDashboard_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const orders = readRows_(SHEETS.ORDERS).filter(r => r['Order ID']);
+  const out = [];
+  const stamp = Utilities.formatDate(new Date(), tz_(), 'MMM d, yyyy h:mm a');
+  out.push(['ORIJIN Dashboard', 'Updated ' + stamp + ' (ORIJIN menu > Refresh dashboard)', '', '', '', '', '', '']);
+  out.push(['', '', '', '', '', '', '', '']);
+  out.push(['ORDERS BY STATUS', '', '', '', '', '', '', '']);
+  out.push(['Order ID', 'Name', 'Items', 'Total (PHP)', 'Mode', 'Fulfillment Date', 'Payment', 'Placed At']);
+  STATUS_LIST.forEach(st => {
+    const list = orders.filter(r => (r['Status'] || STATUS.PAYMENT) === st);
+    out.push([st + ' (' + list.length + ')', '', '', '', '', '', '', '']);
+    list.sort((a, b) => String(normDate_(a['Fulfillment Date'])).localeCompare(String(normDate_(b['Fulfillment Date']))))
+      .forEach(r => out.push([r['Order ID'], r['Name'], r['Items'], r['Total (PHP)'], r['Mode'],
+        normDate_(r['Fulfillment Date']), r['Payment Proof'] ? 'Proof sent (' + String(r['Payment Ref']).replace(/^'/, '') + ')' : (st === STATUS.PAYMENT ? 'Waiting' : '\u2014'),
+        r['Placed At'] instanceof Date ? Utilities.formatDate(r['Placed At'], tz_(), 'MMM d h:mm a') : r['Placed At']]));
+  });
+  out.push(['', '', '', '', '', '', '', '']);
+  out.push(['TO BAKE BY DATE (open orders, not cancelled or completed)', '', '', '', '', '', '', '']);
+  out.push(['Fulfillment Date', 'Product', 'Total Qty', 'Orders', '', '', '', '']);
+  const byDate = {};
+  orders.filter(r => [STATUS.CANCELLED, STATUS.DONE].indexOf(r['Status']) < 0).forEach(r => {
+    const d = normDate_(r['Fulfillment Date']) || '(no date)';
+    let lines = [];
+    try { lines = JSON.parse(r['Items JSON'] || '[]'); } catch (e) {}
+    byDate[d] = byDate[d] || {};
+    lines.forEach(l => {
+      const k = l.name;
+      byDate[d][k] = byDate[d][k] || { qty: 0, orders: 0 };
+      byDate[d][k].qty += l.qty; byDate[d][k].orders += 1;
+    });
+  });
+  Object.keys(byDate).sort().forEach(d => {
+    Object.keys(byDate[d]).sort().forEach(name => out.push([d, name, byDate[d][name].qty, byDate[d][name].orders, '', '', '', '']));
+  });
+  let sh = ss.getSheetByName(SHEETS.DASHBOARD);
+  if (!sh) sh = ss.insertSheet(SHEETS.DASHBOARD, 1);
+  sh.clear();
+  sh.getRange(1, 1, out.length, 8).setValues(out);
+  sh.getRange(1, 1).setFontWeight('bold').setFontSize(14);
+  sh.setFrozenRows(0);
+  return out.length;
+}
+
+function menuRefreshDashboard() {
+  refreshDashboard_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.setActiveSheet(ss.getSheetByName(SHEETS.DASHBOARD));
+  ss.toast('Dashboard updated.', 'ORIJIN', 4);
 }
 
 // ===== Tracking ==========================================================
@@ -368,6 +542,8 @@ function trackOrder_(orderId, email) {
       mode: r['Mode'],
       status: status,
       cancelled: status === STATUS.CANCELLED,
+      fulfillmentDate: normDate_(r['Fulfillment Date']),
+      paymentSubmitted: !!r['Payment Proof'],
       items: items.map(l => ({ name: l.name, qty: l.qty, price: l.price, image: l.image })),
       subtotal: Number(r['Subtotal (PHP)']) || 0,
       deliveryFee: Number(r['Delivery Fee (PHP)']) || 0,
@@ -434,11 +610,13 @@ function onOrdersEdit_(e, sh) {
   };
   const now = new Date();
   const rows = e.range.getNumRows();
+  let dashDirty = false;
   for (let i = 0; i < rows; i++) {
     const row = e.range.getRow() + i;
     const status = sh.getRange(row, statusCol).getValue();
     const idx = STATUS_LIST.indexOf(status);
     syncCancelledStock_(sh, headers, row, status);
+    dashDirty = true;
     // Fill this step and any skipped earlier steps that are still blank
     [STATUS.BAKING, STATUS.READY, STATUS.DONE].forEach(s => {
       if (idx >= STATUS_LIST.indexOf(s) && idx <= 3) {
@@ -447,6 +625,7 @@ function onOrdersEdit_(e, sh) {
       }
     });
   }
+  if (dashDirty) { try { refreshDashboard_(); } catch (err) {} }
 }
 
 // Cancelled -> put the items back in stock (once). Un-cancelled -> take them out again.
@@ -485,8 +664,8 @@ Subtotal: PHP ${o.subtotal}
 Delivery fee: PHP ${o.deliveryFee}
 Total: PHP ${o.total}
 
-${o.mode}${o.mode === 'Delivery' ? ' to: ' + o.address : ''}
-${payInfo ? '\nPayment: ' + payInfo + '\n' : ''}
+${o.mode}${o.mode === 'Delivery' ? ' to: ' + o.address : ''} on ${o.fulfillmentDate}
+${o.paymentSubmitted ? '\nWe received your payment screenshot (ref ' + o.orderId + '). Jin will confirm it soon.\n' : (payInfo ? '\nPayment: ' + payInfo + '\nYou can upload your payment screenshot on the tracking page.\n' : '')}
 Track your order with your order number and this email on our website.
 
 ${shop}`
@@ -502,6 +681,8 @@ Name: ${o.name}
 Mobile: ${o.mobile}
 Email: ${o.email}
 Mode: ${o.mode}${o.mode === 'Delivery' ? '\nAddress: ' + o.address : ''}
+Date: ${o.fulfillmentDate}
+Payment proof: ${o.paymentSubmitted ? 'received (see Orders tab)' : 'not yet'}
 
 Items:
 ${o.items.map(l => `  ${l.qty} x ${l.name} = PHP ${l.lineTotal}`).join('\n')}
@@ -521,7 +702,9 @@ function publicSettings_() {
   return {
     shopName: getSetting_('SHOP_NAME') || 'ORIJIN',
     deliveryFee: Number(getSetting_('DELIVERY_FEE')) || 0,
-    paymentInstructions: getSetting_('PAYMENT_INSTRUCTIONS') || ''
+    paymentInstructions: getSetting_('PAYMENT_INSTRUCTIONS') || '',
+    fulfillmentDates: openFulfillmentDates_(),
+    cutoffHours: Number(getSetting_('CUTOFF_HOURS')) || 0
   };
 }
 
@@ -563,7 +746,7 @@ function setup() {
   o.setFrozenRows(1);
   o.getRange(1, 1, 1, o.getLastColumn()).setFontWeight('bold');
   productCol_(o, 'Status').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS_LIST, true).build());
-  ['Placed At', 'Paid At', 'Ready At', 'Completed At', 'Last Emailed At'].forEach(k => productCol_(o, k).setNumberFormat('mmm d, yyyy h:mm am/pm'));
+  ['Placed At', 'Paid At', 'Ready At', 'Completed At', 'Last Emailed At', 'Payment Submitted At'].forEach(k => productCol_(o, k).setNumberFormat('mmm d, yyyy h:mm am/pm'));
   o.hideColumns(o.getRange(1, 1, 1, o.getLastColumn()).getValues()[0].indexOf('Items JSON') + 1);
 
   // Settings
@@ -577,6 +760,8 @@ function setup() {
   // Adds any setting that's missing, keeping Jin's existing values
   const haveKeys = s.getDataRange().getValues().map(r => r[0]);
   DEFAULT_SETTINGS.forEach(kv => { if (haveKeys.indexOf(kv[0]) < 0) s.appendRow(kv); });
+
+  refreshDashboard_();
 
   const def = ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
@@ -632,6 +817,7 @@ function onOpen() {
     .addItem('Update the website now', 'menuRefreshSite')
     .addSeparator()
     .addItem('Email the customer of the selected order', 'menuEmailCustomer')
+    .addItem('Refresh dashboard', 'menuRefreshDashboard')
     .addSeparator()
     .addItem('How to edit the menu', 'menuHelp')
     .addToUi();
@@ -714,7 +900,7 @@ function customerEmail_(o) {
     subject: shop + ': order ' + id + ' ' + lines[0],
     body: 'Hi ' + o['Name'] + ',\n\n' + lines[1] + '\n\nOrder number: ' + id + '\nItems: ' + o['Items'] +
       '\nTotal: PHP ' + o['Total (PHP)'] + '\nStatus: ' + o['Status'] + '\n' + o['Mode'] +
-      (delivery ? ' to: ' + o['Address'] : '') +
+      (delivery ? ' to: ' + o['Address'] : '') + (o['Fulfillment Date'] ? ' on ' + normDate_(o['Fulfillment Date']) : '') +
       '\n\nTrack your order on our website with your order number and this email.\n\n' + shop
   };
 }
@@ -790,7 +976,8 @@ function testPlaceOrder() {
   const res = placeOrder_({
     name: 'Test Customer', mobile: '09171234567', email: 'test@example.com',
     mode: 'Delivery', address: '123 Sample St, Brgy. Uno, Manila',
-    items: [{ id: 'P001', qty: 2 }, { id: 'P003', qty: 1 }], notes: 'test order'
+    items: [{ id: 'P001', qty: 2 }, { id: 'P003', qty: 1 }], notes: 'test order',
+    fulfillmentDate: openFulfillmentDates_()[0]
   });
   console.log(JSON.stringify(res, null, 2));
 }

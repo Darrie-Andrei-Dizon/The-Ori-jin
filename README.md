@@ -103,8 +103,8 @@ Type the new category name in the **Category** column (for example `Pies`). It a
 
 ## Handling orders
 
-1. A customer places an order. It appears as a new row in the **Orders** tab, you get an email (if `NOTIFY_EMAIL` is set), and the customer gets an email with their order number, for example **OJ00001**.
-2. The customer pays using your `PAYMENT_INSTRUCTIONS`.
+1. A customer places an order and picks a pick-up or delivery **date**. It appears as a new row in the **Orders** tab, you get an email (if `NOTIFY_EMAIL` is set), and the customer gets an email with their order number, for example **OJ00001**.
+2. The customer pays using your `PAYMENT_INSTRUCTIONS`, then adds their **reference number** and **screenshot**, either at checkout or later on the tracking page. They appear in the order's **Payment Ref** and **Payment Proof** columns; click the Payment Proof link to see the screenshot (it's saved in a private Google Drive folder called *ORIJIN Payment Proofs* that only you can open). Check the amount against **Total (PHP)** in your GCash.
 3. You move the order along by changing the **Status** dropdown. The time stamps fill in by themselves, and the customer sees each step when they track their order.
 4. To tell the customer, click any cell in the order's row, then **ORIJIN → Email the customer of the selected order**. You'll see who it goes to and the message; nothing is sent until you click **Yes**. **Last Emailed Status** shows what you last told them.
 
@@ -118,6 +118,10 @@ Type the new category name in the **Category** column (for example `Pies`). It a
 
 Customers track an order on the home page under **Where's my order?** with their order number and email. The **Internal Notes** column is only for you; customers never see it.
 
+### Your dashboard
+
+The **Dashboard** tab shows all orders **grouped by status**, and a **To bake by date** list: for each pick-up or delivery date, how many of each product you need. It updates by itself when an order comes in or you change a status; to update it any time, use **ORIJIN → Refresh dashboard**. Don't type in the Dashboard tab, because it's rebuilt each time.
+
 ---
 
 ## Shop settings
@@ -129,6 +133,9 @@ In the **Settings** tab, edit the **Value** column only:
 | `SHOP_NAME` | Your shop name in customer emails |
 | `DELIVERY_FEE` | Added to delivery orders, in pesos. Pick-up orders have no fee |
 | `LOW_STOCK_AT` | A product shows **Low stock** when its quantity is at or below this number (default 5) |
+| `FULFILLMENT_DATES` | The dates customers can choose, e.g. `2026-12-10, 2026-12-12`. Leave blank to allow every day for the next `BOOKING_DAYS_AHEAD` days |
+| `BOOKING_DAYS_AHEAD` | How far ahead customers can book when `FULFILLMENT_DATES` is blank (default 14) |
+| `CUTOFF_HOURS` | Preorder cut-off: orders for a date close this many hours before that day starts (default 24) |
 | `NOTIFY_EMAIL` | Where new-order emails go. Leave it blank to turn them off |
 | `PAYMENT_INSTRUCTIONS` | How customers should pay you, shown in their confirmation email |
 
