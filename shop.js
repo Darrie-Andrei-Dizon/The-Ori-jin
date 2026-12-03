@@ -270,13 +270,15 @@
   // Settings (delivery fee, payment instructions). Cached for this tab; a new tab gets fresh values.
   async function loadSettings() {
     try {
+      // Short-lived copy: dates close at the cut-off, and Jin may change Settings
       const c = JSON.parse(sessionStorage.getItem(SETTINGS_KEY) || 'null');
-      if (c) return c;
+      if (c && c.settings && Array.isArray(c.settings.fulfillmentDates) &&
+          Date.now() - c.at < 5 * 60 * 1000) return c.settings;
     } catch (e) {}
     try {
       const res = await OrijinAPI.getSettings();
       if (res.ok) {
-        try { sessionStorage.setItem(SETTINGS_KEY, JSON.stringify(res.settings)); } catch (e) {}
+        try { sessionStorage.setItem(SETTINGS_KEY, JSON.stringify({ at: Date.now(), settings: res.settings })); } catch (e) {}
         return res.settings;
       }
     } catch (e) {}
