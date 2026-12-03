@@ -138,15 +138,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </p>
       </section>
 
-      <!-- Category Filter Pills & Dropdown -->
-      <section class="px-4 py-4 bg-surface flex items-center justify-between gap-2 overflow-x-auto">
-        <div id="categoryPills" class="flex items-center gap-1.5 flex-nowrap shrink-0">
+      <!-- Category Filter Pills -->
+      <section class="px-4 py-4 bg-surface">
+        <div id="categoryPills" class="flex flex-wrap items-center gap-1.5">
           <button type="button" class="bg-primary text-on-primary px-4 py-1.5 rounded-full font-title text-body-xs">All</button>
         </div>
-        <button class="shrink-0 border-2 border-primary text-primary px-3 py-1 rounded-full font-title text-body-xs bg-surface flex items-center gap-1 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">
-          <span>Filters</span>
-          <span class="material-symbols-outlined text-title-md">expand_more</span>
-        </button>
       </section>
 
       <!-- Product Grid (3x3 matching reference) -->
