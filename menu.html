@@ -138,10 +138,36 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </p>
       </section>
 
-      <!-- Category Filter Pills -->
-      <section class="px-4 py-4 bg-surface">
-        <div id="categoryPills" class="flex flex-wrap items-center gap-1.5">
+      <!-- Category Filter Pills & Filters dropdown -->
+      <section class="px-4 py-4 bg-surface flex items-start justify-between gap-2">
+        <div id="categoryPills" class="flex flex-wrap items-center gap-1.5 min-w-0">
           <button type="button" class="bg-primary text-on-primary px-4 py-1.5 rounded-full font-title text-body-xs">All</button>
+        </div>
+        <div class="relative shrink-0">
+          <button id="filtersBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filtersPanel" class="border-2 border-primary text-primary px-3 py-1 rounded-full font-title text-body-xs bg-surface flex items-center gap-1 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">
+            <span>Filters</span>
+            <span id="filtersCount" class="hidden bg-primary text-on-primary rounded-full px-1.5 text-[11px] leading-4"></span>
+            <span id="filtersArrow" class="material-symbols-outlined text-title-md transition-transform">expand_more</span>
+          </button>
+          <div id="filtersPanel" class="hidden absolute right-0 top-full mt-2 z-30 w-64 max-w-[calc(100vw-2rem)] bg-surface border-2 border-primary rounded-2xl shadow-lg p-4 flex flex-col gap-3 text-primary">
+            <label class="flex flex-col gap-1">
+              <span class="font-title text-body-xs font-bold">Sort by</span>
+              <select id="sortSelect" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <option value="featured">Recommended</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+                <option value="name">Name: A to Z</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-2 text-body-xs cursor-pointer">
+              <input id="availableOnly" type="checkbox" class="w-4 h-4 accent-[#084BAC]">
+              <span>Hide sold-out items</span>
+            </label>
+            <div class="flex justify-between gap-2 pt-1">
+              <button id="filtersReset" type="button" class="text-body-xs font-bold underline focus-visible:ring-2 focus-visible:ring-primary rounded">Reset</button>
+              <button id="filtersDone" type="button" class="bg-primary text-on-primary px-4 py-1.5 rounded-full font-title text-body-xs active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">Done</button>
+            </div>
+          </div>
         </div>
       </section>
 

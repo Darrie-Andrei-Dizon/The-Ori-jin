@@ -136,9 +136,45 @@
         pills.innerHTML = ['All', ...cats].map((c) =>
           `<button type="button" data-cat="${esc(c)}" aria-pressed="${c === active}" class="${pillClass(c === active)}">${esc(c)}</button>`).join('');
       }
-      const list = active === 'All' ? products : products.filter((p) => p.category === active);
+      let list = active === 'All' ? products : products.filter((p) => p.category === active);
+      if (filters.availableOnly) list = list.filter((p) => p.available);
+      const byName = (a, b) => a.name.localeCompare(b.name);
+      if (filters.sort === 'price-asc') list = list.slice().sort((a, b) => a.price - b.price || byName(a, b));
+      else if (filters.sort === 'price-desc') list = list.slice().sort((a, b) => b.price - a.price || byName(a, b));
+      else if (filters.sort === 'name') list = list.slice().sort(byName);
+      else list = list.slice().sort((a, b) => (b.featured - a.featured) || (b.available - a.available)); // stable: keeps Sheet order
       grid.innerHTML = list.map(menuCard).join('');
-      if (!list.length) message(grid, products.length ? 'Nothing in this category yet.' : 'New bakes coming soon!');
+      if (!list.length) message(grid, !products.length ? 'New bakes coming soon!'
+        : filters.availableOnly ? 'Nothing available here right now. Untick "Hide sold-out items" to see everything.'
+        : 'Nothing in this category yet.');
+      const n = (filters.sort !== 'featured' ? 1 : 0) + (filters.availableOnly ? 1 : 0);
+      const count = $('#filtersCount');
+      if (count) { count.textContent = n; count.classList.toggle('hidden', !n); }
+    }
+
+    // ---- Filters dropdown: sort + hide sold-out (works with the category pills)
+    const filters = { sort: 'featured', availableOnly: false };
+    const fBtn = $('#filtersBtn'), fPanel = $('#filtersPanel');
+    function setPanel(open) {
+      if (!fBtn || !fPanel) return;
+      fPanel.classList.toggle('hidden', !open);
+      fBtn.setAttribute('aria-expanded', String(open));
+      const arrow = $('#filtersArrow');
+      if (arrow) arrow.style.transform = open ? 'rotate(180deg)' : '';
+    }
+    if (fBtn && fPanel) {
+      fBtn.addEventListener('click', (e) => { e.stopPropagation(); setPanel(fPanel.classList.contains('hidden')); });
+      fPanel.addEventListener('click', (e) => e.stopPropagation());
+      document.addEventListener('click', () => setPanel(false));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setPanel(false); fBtn.focus(); } });
+      $('#sortSelect').addEventListener('change', (e) => { filters.sort = e.target.value; draw(); });
+      $('#availableOnly').addEventListener('change', (e) => { filters.availableOnly = e.target.checked; draw(); });
+      $('#filtersReset').addEventListener('click', () => {
+        filters.sort = 'featured'; filters.availableOnly = false;
+        $('#sortSelect').value = 'featured'; $('#availableOnly').checked = false;
+        draw();
+      });
+      $('#filtersDone').addEventListener('click', () => { setPanel(false); fBtn.focus(); });
     }
 
     if (pills) pills.addEventListener('click', (e) => {
