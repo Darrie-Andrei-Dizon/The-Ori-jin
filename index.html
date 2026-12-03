@@ -250,7 +250,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           <h2 class="font-headline text-headline-lg text-primary mb-1">Where&#39;s my order?</h2>
           <p class="text-body-xs text-primary italic mb-4">Enter your order number and email to see its status.</p>
           
-          <form action="tracking.html" method="get" class="flex flex-col gap-3">
+          <form action="tracking.html" method="get" id="homeTrackForm" class="flex flex-col gap-3">
             <div class="flex flex-col gap-1 text-left">
               <input type="text" name="orderId" placeholder="e.g. OJ00000" class="w-full px-4 py-2 rounded-full border-2 border-primary bg-white text-primary placeholder-primary/50 text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <span class="block text-body-xs text-primary italic pl-3">Order Number</span>
