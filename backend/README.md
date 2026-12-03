@@ -82,7 +82,6 @@ const res = await OrijinAPI.trackOrder(q.get('orderId'), q.get('email'));
 ```
 
 ## Not included yet
-- **Accounts / login.html** – checkout works as guest. Storing passwords safely needs a real auth service (e.g. Firebase Auth); recommend keeping "Continue as guest" for the MVP.
 - **Online payment** – orders start at `For Payment`; customers pay by GCash/Maya using `PAYMENT_INSTRUCTIONS`, and Jin moves the status to `For Baking` once paid.
 - **Email limits** – free Gmail accounts can send about 100 emails/day (customer + Jin = 2 per order).
 
@@ -102,7 +101,6 @@ product.html       Product details (product.html?id=P001)
 checkout.html      Checkout            (not yet connected to the backend)
 confirmation.html  Order confirmation  (not yet connected)
 tracking.html      Order tracking      (not yet connected)
-login.html         Login               (design only; checkout works as guest)
 api.js             Backend URL, API calls and cart
 shop.js            Builds the product cards from the Sheet
 images/            Product photos
