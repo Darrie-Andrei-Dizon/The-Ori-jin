@@ -154,6 +154,13 @@
     grid.addEventListener('click', (e) => {
       const b = e.target.closest('[data-add]');
       if (!b) return;
+      const prod = products.find((x) => x.id === b.dataset.add);
+      const inCart = (Cart.get().find((i) => i.id === b.dataset.add) || {}).qty || 0;
+      if (prod && inCart >= (prod.maxQty || 50)) {
+        b.textContent = 'Max in cart';
+        setTimeout(() => { b.textContent = 'Add to cart'; }, 1500);
+        return;
+      }
       Cart.add(b.dataset.add, 1);
       updateCartCount();
       b.textContent = 'Added ✓';
@@ -205,6 +212,7 @@
             ${badge(p.stock, 'lg')}
             <h1 class="font-headline text-display-lg-mobile text-primary leading-tight">${esc(p.name)}</h1>
             <p class="font-title text-title-lg text-primary mt-1 font-semibold">${priceText(p)}</p>
+            ${p.available && p.quantity !== null && p.stock === 'Low stock' ? `<p class="text-body-xs text-primary font-bold mt-0.5">Only ${p.quantity} left</p>` : ''}
           </div>
           ${p.description ? `<p class="text-body-xs text-primary italic leading-relaxed">${esc(p.description)}</p>` : ''}
           ${p.ingredients ? `<p class="text-body-xs text-primary italic leading-relaxed"><span class="font-bold not-italic">Ingredients:</span> ${esc(p.ingredients)}</p>` : ''}
@@ -228,7 +236,14 @@
           </div>
         </div>`;
 
-      const setQty = (n) => { qty = Math.max(1, Math.min(50, n)); $('#qtyValue').textContent = qty; };
+      // Can't add more than what's left, counting what's already in the cart
+      const inCart = (Cart.get().find((i) => i.id === p.id) || {}).qty || 0;
+      const room = Math.max(0, (p.maxQty || 50) - inCart);
+      const setQty = (n) => { qty = Math.max(1, Math.min(Math.max(1, room), n)); $('#qtyValue').textContent = qty; };
+      if (p.available && room === 0 && $('#addToCart')) {
+        $('#addToCart').disabled = true;
+        $('#addToCart').textContent = 'All available are in your cart';
+      }
       $('#qtyMinus').onclick = () => setQty(qty - 1);
       $('#qtyPlus').onclick = () => setQty(qty + 1);
       const add = $('#addToCart');

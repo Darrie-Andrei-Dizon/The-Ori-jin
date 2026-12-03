@@ -60,9 +60,15 @@ You can also just type a name in the first empty row. The ID fills in by itself.
 
 Step 4 lets customers see the photo. Without it, the photo shows as blank. Square or landscape photos look best.
 
+### Set how many you have
+
+Type how many you can sell in **Quantity Available** (for example `12`). It goes down by itself with every order and goes back up if you set an order to **Cancelled**. Customers can't order more than what's left.
+
+The **Stock** badge follows the quantity by itself: **Sold out** at 0, **Low stock** at 5 or fewer (change this with `LOW_STOCK_AT` in Settings), **In stock** otherwise. Leave **Quantity Available** blank if you don't want a limit.
+
 ### Mark something as sold out
 
-Set **Stock** to **Sold out**. The product stays on the menu so customers know it exists, but they can't add it to their cart. Change it back to **In stock** when it's available again. Choose **Low stock** to show a "Low stock" badge.
+Set **Stock** to **Sold out**, or set **Quantity Available** to `0`. The product stays on the menu so customers know it exists, but they can't add it to their cart.
 
 ### Take a product off the website
 
@@ -84,7 +90,8 @@ Type the new category name in the **Category** column (for example `Pies`). It a
 | **Name** | The product name customers see |
 | **Category** | Bread, Cookies, Cakes, More, or a new one |
 | **Price (PHP)** | Numbers only, for example `85` |
-| **Stock** | In stock, Low stock or Sold out |
+| **Stock** | In stock, Low stock or Sold out (follows Quantity Available when it's filled in) |
+| **Quantity Available** | How many you can still sell; blank = no limit |
 | **Short Description** | One or two sentences about the product |
 | **Ingredients** | Separated by commas: `flour, butter, eggs` |
 | **Calories, Protein, Carbs, Fat** | Per piece. Leave 0 if unknown |
@@ -96,13 +103,10 @@ Type the new category name in the **Category** column (for example `Pies`). It a
 
 ## Handling orders
 
-> **Coming soon:** online checkout is still being connected. Until the team tells you it's live, customers can browse the menu but can't place orders through the website, so keep taking orders by message for now.
-
-Once it's live, this is how an order works:
-
 1. A customer places an order. It appears as a new row in the **Orders** tab, you get an email (if `NOTIFY_EMAIL` is set), and the customer gets an email with their order number, for example **OJ00001**.
 2. The customer pays using your `PAYMENT_INSTRUCTIONS`.
 3. You move the order along by changing the **Status** dropdown. The time stamps fill in by themselves, and the customer sees each step when they track their order.
+4. To tell the customer, click any cell in the order's row, then **ORIJIN → Email the customer of the selected order**. You'll see who it goes to and the message; nothing is sent until you click **Yes**. **Last Emailed Status** shows what you last told them.
 
 | Change Status to… | When |
 | --- | --- |
@@ -124,6 +128,7 @@ In the **Settings** tab, edit the **Value** column only:
 | --- | --- |
 | `SHOP_NAME` | Your shop name in customer emails |
 | `DELIVERY_FEE` | Added to delivery orders, in pesos. Pick-up orders have no fee |
+| `LOW_STOCK_AT` | A product shows **Low stock** when its quantity is at or below this number (default 5) |
 | `NOTIFY_EMAIL` | Where new-order emails go. Leave it blank to turn them off |
 | `PAYMENT_INSTRUCTIONS` | How customers should pay you, shown in their confirmation email |
 
