@@ -289,6 +289,41 @@
   const LAST_ORDER_KEY = 'orijin_last_order';
   const TRACK_KEY = 'orijin_track';
 
+  // 'Thu, Dec 10' style label for a yyyy-MM-dd date (no time-zone surprises)
+  function dateLabel(d) {
+    const [y, m, day] = String(d).split('-').map(Number);
+    if (!y) return d;
+    const dt = new Date(Date.UTC(y, m - 1, day));
+    return dt.toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  }
+
+  // Shrinks a photo to at most 1600px (JPEG) so it uploads quickly on mobile data
+  async function toUploadImage(file) {
+    if (!file || !/^image\//.test(file.type)) throw new Error('The screenshot must be a photo file.');
+    if (file.size > 15 * 1024 * 1024) throw new Error('That file is too large. Please use a screenshot under 15 MB.');
+    const readRaw = () => new Promise((ok, bad) => {
+      const r = new FileReader();
+      r.onload = () => ok({ type: file.type, data: String(r.result).split(',')[1] });
+      r.onerror = () => bad(new Error('Could not read the file.'));
+      r.readAsDataURL(file);
+    });
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const data = c.toDataURL('image/jpeg', 0.82).split(',')[1];
+      if (data.length * 0.75 > 5 * 1024 * 1024) throw new Error('too big');
+      return { type: 'image/jpeg', data: data };
+    } catch (e) {
+      if (file.size > 5 * 1024 * 1024) throw new Error('That screenshot is too large (max 5 MB).');
+      return readRaw();
+    }
+  }
+
   function showFieldError(field, msg) {
     const el = document.querySelector(`[data-error-for="${field}"]`);
     if (!el) return;
@@ -319,6 +354,8 @@
         b.innerHTML = (on ? DOT_ON : DOT_OFF) + `<span>${b.dataset.mode === 'Pickup' ? 'Pick-up' : 'Delivery'}</span>`;
       });
       if (addressField) addressField.hidden = mode !== 'Delivery';
+      const dl = $('#dateLabel');
+      if (dl) dl.textContent = mode === 'Delivery' ? 'Delivery date' : 'Pick-up date';
     }
 
     function drawSummary() {
@@ -342,7 +379,14 @@
                 ${img}
                 <div>
                   <h3 class="font-headline text-title-md text-white leading-tight">${esc(p.name)}</h3>
-                  <span class="text-body-xs text-secondary font-body">Qty ${i.qty} × ${peso(p.price)}</span>
+                  <span class="text-body-xs text-secondary font-body">${peso(p.price)} each</span>
+                  <div class="flex items-center gap-2 mt-1">
+                    <button type="button" data-dec="${esc(p.id)}" aria-label="Fewer ${esc(p.name)}" class="w-6 h-6 rounded-full border border-white text-white leading-none focus-visible:ring-2 focus-visible:ring-secondary">-</button>
+                    <span class="text-body-xs text-white font-bold min-w-[1.5rem] text-center" data-qty="${esc(p.id)}">${i.qty}</span>
+                    <button type="button" data-inc="${esc(p.id)}" aria-label="More ${esc(p.name)}" ${i.qty >= (p.maxQty || 50) ? 'disabled' : ''} class="w-6 h-6 rounded-full border border-white text-white leading-none disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-secondary">+</button>
+                    <button type="button" data-remove="${esc(p.id)}" class="text-body-xs text-secondary underline ml-1 focus-visible:ring-2 focus-visible:ring-secondary rounded">Remove</button>
+                  </div>
+                  ${!p.available ? '<span class="text-body-xs text-secondary font-bold">Sold out: please remove</span>' : ''}
                 </div>
               </div>
               <span class="font-title text-title-md text-white font-semibold">${peso(p.price * i.qty)}</span>
@@ -357,6 +401,20 @@
       $('#summaryTotal').textContent = peso(subtotal + fee);
     }
 
+    // Edit or remove items right in the summary (never above what's available)
+    list.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-inc],[data-dec],[data-remove]');
+      if (!t) return;
+      const id = t.dataset.inc || t.dataset.dec || t.dataset.remove;
+      const line = Cart.get().find((i) => i.id === id);
+      const p = products.find((x) => x.id === id);
+      if (!line) return;
+      if (t.dataset.remove) Cart.remove(id);
+      else if (t.dataset.dec) Cart.setQty(id, line.qty - 1);
+      else Cart.setQty(id, Math.min(line.qty + 1, (p && p.maxQty) || 50));
+      drawSummary();
+    });
+
     modeButtons.forEach((b) => b.addEventListener('click', () => {
       mode = b.dataset.mode;
       try { sessionStorage.setItem(MODE_KEY, mode); } catch (e) {}
@@ -369,21 +427,41 @@
       deliveryFee = Number(st.deliveryFee) || 0;
       const info = $('#paymentInfo');
       if (info) info.textContent = st.paymentInstructions || 'Payment instructions will be sent to your email.';
+      const sel = $('#dateInput');
+      if (sel) {
+        const dates = st.fulfillmentDates || [];
+        sel.innerHTML = dates.length
+          ? '<option value="">Choose a date</option>' + dates.map((d) => `<option value="${esc(d)}">${esc(dateLabel(d))}</option>`).join('')
+          : '<option value="">No dates open right now</option>';
+        const note = $('#cutoffNote');
+        if (note) note.textContent = st.cutoffHours ? `Preorders close ${st.cutoffHours} hours before the day.` : '';
+      }
       if (products.length) drawSummary();
     });
 
     // ---- Place the order
     const btn = $('#placeOrderBtn');
     const formError = $('#formError');
-    const fields = { name: $('#nameInput'), mobile: $('#mobileInput'), email: $('#emailInput'), address: $('#addressInput') };
-    Object.keys(fields).forEach((k) => fields[k] && fields[k].addEventListener('input', () => showFieldError(k, '')));
+    const fields = { name: $('#nameInput'), mobile: $('#mobileInput'), email: $('#emailInput'), address: $('#addressInput'),
+      date: $('#dateInput'), consent: $('#consentInput'), payment: $('#payRef') };
+    const payFile = $('#payFile');
+    if (payFile) payFile.addEventListener('change', () => {
+      showFieldError('payment', '');
+      const prev = $('#payPreview'), f = payFile.files && payFile.files[0];
+      if (prev) { prev.hidden = !f; if (f) prev.src = URL.createObjectURL(f); }
+    });
+    Object.keys(fields).forEach((k) => fields[k] && fields[k].addEventListener(k === 'consent' || k === 'date' ? 'change' : 'input', () => showFieldError(k, '')));
 
     function validate() {
       const v = {
         name: (fields.name.value || '').trim(),
         mobile: (fields.mobile.value || '').replace(/[\s-]/g, ''),
         email: (fields.email.value || '').trim(),
-        address: fields.address ? (fields.address.value || '').trim() : ''
+        address: fields.address ? (fields.address.value || '').trim() : '',
+        date: fields.date ? fields.date.value : '',
+        consent: !!(fields.consent && fields.consent.checked),
+        ref: fields.payment ? (fields.payment.value || '').replace(/\s/g, '') : '',
+        file: payFile && payFile.files ? payFile.files[0] : null
       };
       const errs = {};
       if (!v.name) errs.name = 'Please enter your full name.';
@@ -392,7 +470,14 @@
       if (!v.email) errs.email = 'Please enter your email.';
       else if (!EMAIL_RE.test(v.email)) errs.email = 'Check your email, e.g. name@email.com.';
       if (mode === 'Delivery' && !v.address) errs.address = 'Please enter your delivery address, or switch to Pick-up.';
-      ['name', 'mobile', 'email', 'address'].forEach((k) => showFieldError(k, errs[k]));
+      if (!v.date) errs.date = 'Please choose a ' + (mode === 'Delivery' ? 'delivery' : 'pick-up') + ' date.';
+      if (v.ref || v.file) {
+        if (!/^[A-Za-z0-9-]{4,30}$/.test(v.ref)) errs.payment = 'Enter the reference number from your GCash or bank receipt.';
+        else if (!v.file) errs.payment = 'Attach the screenshot of your payment.';
+        else if (!/^image\//.test(v.file.type)) errs.payment = 'The screenshot must be a photo file.';
+      }
+      if (!v.consent) errs.consent = 'Please tick the box to agree to how we use your details.';
+      ['name', 'mobile', 'email', 'address', 'date', 'payment', 'consent'].forEach((k) => showFieldError(k, errs[k]));
       return { v, errs };
     }
 
@@ -405,6 +490,8 @@
     if (btn) btn.addEventListener('click', async () => {
       showFormError('');
       if (!Cart.get().length) { showFormError('Your cart is empty. Add something from the menu first.'); return; }
+      const soldOut = Cart.get().map((i) => products.find((x) => x.id === i.id)).filter((p) => p && !p.available);
+      if (soldOut.length) { showFormError(soldOut[0].name + ' is sold out. Please remove it from your cart.'); return; }
       const { v, errs } = validate();
       const firstBad = Object.keys(errs)[0];
       if (firstBad) { fields[firstBad] && fields[firstBad].focus(); showFormError('Please fix the highlighted fields.'); return; }
@@ -413,9 +500,17 @@
       const label = btn.textContent;
       btn.textContent = 'Placing your order…';
       try {
+        let payment;
+        if (v.ref && v.file) {
+          btn.textContent = 'Uploading your screenshot…';
+          try { payment = { ref: v.ref, image: await toUploadImage(v.file) }; }
+          catch (err) { showFieldError('payment', String(err.message || err)); showFormError('Please fix the highlighted fields.'); return; }
+          btn.textContent = 'Placing your order…';
+        }
         const res = await OrijinAPI.placeOrder({
           name: v.name, mobile: v.mobile, email: v.email, mode: mode,
-          address: mode === 'Delivery' ? v.address : '', notes: ''
+          address: mode === 'Delivery' ? v.address : '', notes: '',
+          fulfillmentDate: v.date, payment: payment
         }, Cart.get());
         if (!res.ok) { showFormError(res.error || 'Something went wrong. Please try again.'); return; } // cart is kept
         try { sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(res.order)); } catch (e) {}
@@ -449,7 +544,8 @@
       return;
     }
     $('#confOrderId').textContent = 'Order #' + o.orderId;
-    $('#confStatus').innerHTML = 'Status: <b>' + esc(o.status) + '</b>';
+    $('#confStatus').innerHTML = 'Status: <b>' + esc(o.status) + '</b>' +
+      (o.fulfillmentDate ? ' · ' + (o.mode === 'Delivery' ? 'Delivery' : 'Pick-up') + ' on <b>' + esc(dateLabel(o.fulfillmentDate)) + '</b>' : '');
     box.innerHTML = o.items.map((l) => `
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
@@ -470,7 +566,10 @@
     $('#confDetails').innerHTML = row('Name', o.name) + row(delivery ? 'Address' : 'Mode', delivery ? o.address : 'Pick-up') +
       row('Phone', o.mobile) + row('Email', o.email);
     loadSettings().then((st) => {
-      $('#confPayment').textContent = st.paymentInstructions || 'Payment instructions were sent to your email.';
+      $('#confPayment').textContent = o.paymentSubmitted
+        ? 'We received your payment screenshot. Jin will check it and start baking.'
+        : (o.paymentError || st.paymentInstructions || 'Payment instructions were sent to your email.') +
+          ' You can send your payment screenshot from the Track Order page.';
     });
     const t = $('#confTrack');
     if (t) t.addEventListener('click', (e) => { e.preventDefault(); goTrack(o.orderId, o.email); });
@@ -510,6 +609,9 @@
     function render(o) {
       $('#trkOrderId').textContent = 'Order #' + o.orderId;
       $('#trkCancelled').hidden = !o.cancelled;
+      const dEl = $('#trkDate');
+      if (dEl) dEl.innerHTML = o.fulfillmentDate ? (o.mode === 'Delivery' ? 'Delivery' : 'Pick-up') + ' on <b>' + esc(dateLabel(o.fulfillmentDate)) + '</b>' : '';
+      drawPayBox(o);
       $('#trkItems').innerHTML = o.items.map((l) => `
         <div class="flex items-center gap-3">
           ${l.image ? `<img src="${esc(l.image)}" alt="${esc(l.name)}" class="w-14 h-14 rounded-2xl object-cover border border-primary/20">` : '<div class="w-14 h-14 rounded-2xl border border-primary/20"></div>'}
@@ -536,6 +638,40 @@
           </div>`;
       }).join('');
       result.hidden = false;
+    }
+
+    // Payment proof upload for orders still waiting for payment
+    function drawPayBox(o) {
+      const box = $('#trkPay');
+      if (!box) return;
+      if (o.status !== 'For Payment') { box.hidden = true; return; }
+      box.hidden = false;
+      box.innerHTML = o.paymentSubmitted
+        ? '<p class="text-body-xs text-primary text-center"><b>Payment screenshot received.</b> Jin will confirm it soon.</p>'
+        : `<h2 class="font-headline text-headline-sm text-primary">Send your payment proof</h2>
+           <input type="text" id="trkRef" maxlength="30" placeholder="GCash reference number" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs">
+           <input type="file" id="trkFile" accept="image/*" class="w-full text-body-xs text-primary file:mr-2 file:px-3 file:py-1 file:rounded-full file:border-2 file:border-primary file:bg-white file:text-primary">
+           <button type="button" id="trkPayBtn" class="self-center bg-primary text-on-primary px-6 py-1.5 rounded-full font-headline text-body-md disabled:opacity-60">Send</button>
+           <p id="trkPayMsg" class="text-body-xs font-bold text-center" role="status"></p>`;
+      const btnP = $('#trkPayBtn');
+      if (!btnP) return;
+      btnP.onclick = async () => {
+        const msg = $('#trkPayMsg');
+        const ref = ($('#trkRef').value || '').replace(/\s/g, '');
+        const f = $('#trkFile').files[0];
+        msg.className = 'text-body-xs font-bold text-center text-[#B3261E]';
+        if (!/^[A-Za-z0-9-]{4,30}$/.test(ref)) { msg.textContent = 'Enter the reference number from your receipt.'; return; }
+        if (!f) { msg.textContent = 'Attach the screenshot of your payment.'; return; }
+        btnP.disabled = true; msg.className = 'text-body-xs font-bold text-center text-primary'; msg.textContent = 'Uploading…';
+        try {
+          const res = await OrijinAPI.submitPayment(o.orderId, emIn.value.trim(), { ref: ref, image: await toUploadImage(f) });
+          if (!res.ok) { msg.className = 'text-body-xs font-bold text-center text-[#B3261E]'; msg.textContent = res.error; return; }
+          o.paymentSubmitted = true; drawPayBox(o);
+        } catch (err) {
+          msg.className = 'text-body-xs font-bold text-center text-[#B3261E]';
+          msg.textContent = err && err.message ? err.message : 'Upload failed. Please try again.';
+        } finally { btnP.disabled = false; }
+      };
     }
 
     form.addEventListener('submit', (e) => {

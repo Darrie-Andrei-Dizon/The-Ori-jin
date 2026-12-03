@@ -157,6 +157,23 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <p data-error-for="email" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
           </div>
 
+          <div class="bg-surface-variant/50 rounded-2xl px-3 py-2 text-body-xs text-primary flex flex-col gap-1.5">
+
+            <p><b>Your privacy:</b> we only use your name, mobile, email and address to prepare your order and contact you about it. Your payment screenshot is seen only by the owner. We never share or sell your details.</p>
+
+            <label class="flex items-start gap-2 cursor-pointer">
+
+              <input type="checkbox" id="consentInput" class="mt-0.5 rounded border-2 border-primary text-primary focus:ring-primary">
+
+              <span>I agree to the use of my details for this order.</span>
+
+            </label>
+
+            <p data-error-for="consent" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
+
+          </div>
+
+
           <p class="text-body-xs text-primary mt-1">
             Have an account? <a href="login.html" class="font-bold underline focus-visible:ring-2 focus-visible:ring-primary rounded">Log in</a> to skip this step.
           </p>
@@ -180,6 +197,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </button>
           </div>
 
+          <div>
+            <label for="dateInput" id="dateLabel" class="block text-body-xs text-primary italic mb-1">Delivery date</label>
+            <select id="dateInput" name="fulfillmentDate" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <option value="">Loading dates…</option>
+            </select>
+            <p id="cutoffNote" class="text-body-xs text-primary mt-1"></p>
+            <p data-error-for="date" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
+          </div>
+
           <div id="addressField">
             <span class="block text-body-xs text-primary italic mb-1">Delivery Address</span>
             <input type="text" id="addressInput" name="address" autocomplete="street-address" placeholder="Street, Barangay, City" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -198,6 +224,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             <span class="font-title text-body-xs text-primary font-bold">How to pay</span>
             <p id="paymentInfo" class="text-body-xs text-primary">Loading payment details…</p>
             <p class="text-body-xs text-primary italic">Your order is saved as <b>For Payment</b>. We start baking once Jin confirms your payment.</p>
+          </div>
+          <div class="flex flex-col gap-2">
+            <p class="text-body-xs text-primary"><b>Already paid?</b> Add your reference number and screenshot. You can also send them later from the tracking page.</p>
+            <div>
+              <label for="payRef" class="block text-body-xs text-primary italic mb-1">Reference number</label>
+              <input type="text" id="payRef" name="paymentRef" maxlength="30" autocomplete="off" placeholder="e.g. 1012 345 678901" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            </div>
+            <div>
+              <label for="payFile" class="block text-body-xs text-primary italic mb-1">Payment screenshot</label>
+              <input type="file" id="payFile" accept="image/*" class="w-full text-body-xs text-primary file:mr-2 file:px-3 file:py-1 file:rounded-full file:border-2 file:border-primary file:bg-white file:text-primary">
+              <img id="payPreview" alt="Payment screenshot preview" hidden class="mt-2 w-24 h-24 object-cover rounded-xl border border-primary/30">
+            </div>
+            <p data-error-for="payment" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
           </div>
         </section>
 
