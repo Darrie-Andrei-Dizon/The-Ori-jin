@@ -26,7 +26,7 @@
 const SHEETS = { PRODUCTS: 'Products', ORDERS: 'Orders', SETTINGS: 'Settings' };
 
 // Column order is what Jin sees. The code finds columns by NAME, so columns can be moved.
-const PRODUCT_HEADERS = ['ID', 'Name', 'Category', 'Price (PHP)', 'Stock', 'Short Description',
+const PRODUCT_HEADERS = ['ID', 'Name', 'Category', 'Price (PHP)', 'Stock', 'Quantity Available', 'Short Description',
   'Ingredients', 'Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)',
   'Photo 1', 'Photo 2', 'Photo 3', 'Featured on Home', 'Hidden'];
 
@@ -35,7 +35,8 @@ const PRODUCT_NOTES = {
   'Name': 'Product name as customers see it.',
   'Category': 'Pick from the list or type a new one (e.g. Bread, Cookies, Cakes, More). New categories appear as filter buttons on the menu.',
   'Price (PHP)': 'Price in pesos, numbers only (e.g. 85). Items with no price cannot be ordered.',
-  'Stock': 'In stock / Low stock / Sold out. Sold out items stay visible but cannot be ordered.',
+  'Stock': 'In stock / Low stock / Sold out. Set automatically from Quantity Available; without a quantity, set it yourself. Sold out items stay visible but cannot be ordered.',
+  'Quantity Available': 'How many you can still sell. Goes down by itself with every order and back up when an order is Cancelled. 0 = Sold out. Leave blank for no limit.',
   'Short Description': 'One or two sentences shown on the product page.',
   'Ingredients': 'Comma-separated list, e.g. flour, butter, cream cheese, eggs.',
   'Calories': 'Per piece. Leave 0 if unknown.',
@@ -51,7 +52,16 @@ const PRODUCTS_CACHE_SECONDS = 300; // cleared instantly whenever Products is ed
 
 const ORDER_HEADERS = ['Order ID', 'Placed At', 'Name', 'Mobile', 'Email', 'Mode', 'Address',
   'Items', 'Subtotal (PHP)', 'Delivery Fee (PHP)', 'Total (PHP)', 'Status',
-  'Paid At', 'Ready At', 'Completed At', 'Customer Notes', 'Internal Notes', 'Items JSON'];
+  'Paid At', 'Ready At', 'Completed At', 'Customer Notes', 'Internal Notes', 'Items JSON',
+  'Stock Returned', 'Last Emailed Status', 'Last Emailed At'];
+
+const DEFAULT_SETTINGS = [
+  ['SHOP_NAME', 'ORIJIN'],
+  ['DELIVERY_FEE', 80],
+  ['NOTIFY_EMAIL', ''],
+  ['PAYMENT_INSTRUCTIONS', 'Send payment via GCash to 09XX XXX XXXX and reply with your screenshot.'],
+  ['LOW_STOCK_AT', 5]
+];
 
 const CATEGORIES = ['Bread', 'Cookies', 'Cakes', 'More'];
 const STOCK = ['In stock', 'Low stock', 'Sold out'];
@@ -105,9 +115,10 @@ function getProducts_(opts) {
     const hit = cache.get(PRODUCTS_CACHE_KEY);
     if (hit) return JSON.parse(hit);
   }
+  const lowAt = lowStockAt_();
   const list = readRows_(SHEETS.PRODUCTS)
     .filter(r => String(r['ID']).trim() && String(r['Name']).trim() && !isTrue_(r['Hidden']))
-    .map(toProduct_);
+    .map(r => toProduct_(r, lowAt));
   try { cache.put(PRODUCTS_CACHE_KEY, JSON.stringify(list), PRODUCTS_CACHE_SECONDS); } catch (e) {}
   return list;
 }
@@ -117,16 +128,19 @@ function getProduct_(id) {
   return p ? { ok: true, product: p } : { ok: false, error: 'Product not found' };
 }
 
-function toProduct_(r) {
+function toProduct_(r, lowAt) {
   const price = Number(r['Price (PHP)']) || 0;
-  const stock = STOCK.indexOf(r['Stock']) >= 0 ? r['Stock'] : 'In stock';
+  const quantity = quantityOf_(r['Quantity Available']);
+  const stock = stockLabel_(r['Stock'], quantity, lowAt);
   return {
     id: String(r['ID']).trim(),
     name: String(r['Name']).trim(),
     category: String(r['Category'] || 'More').trim(),
     price: price,
     stock: stock,
-    available: stock !== 'Sold out' && price > 0,
+    quantity: quantity,                                     // null = no limit
+    maxQty: quantity === null ? MAX_QTY_PER_ITEM : Math.min(MAX_QTY_PER_ITEM, quantity),
+    available: stock !== 'Sold out' && price > 0 && (quantity === null || quantity > 0),
     description: String(r['Short Description'] || '').trim(),
     ingredients: String(r['Ingredients'] || '').trim(),
     calories: Number(r['Calories']) || 0,
@@ -136,6 +150,59 @@ function toProduct_(r) {
     featured: isTrue_(r['Featured on Home']),
     images: [r['Photo 1'], r['Photo 2'], r['Photo 3']].map(photoUrl_).filter(Boolean)
   };
+}
+
+// Blank = no limit; otherwise a whole number, never below 0
+function quantityOf_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Math.floor(Number(v));
+  return isNaN(n) ? null : Math.max(0, n);
+}
+
+// With a quantity, the badge follows it. Jin's manual "Sold out" always wins.
+function stockLabel_(manual, quantity, lowAt) {
+  if (manual === 'Sold out') return 'Sold out';
+  if (quantity === null) return STOCK.indexOf(manual) >= 0 ? manual : 'In stock';
+  if (quantity <= 0) return 'Sold out';
+  if (quantity <= lowAt) return 'Low stock';
+  return 'In stock';
+}
+
+function lowStockAt_() {
+  const n = Number(getSetting_('LOW_STOCK_AT'));
+  return isNaN(n) || getSetting_('LOW_STOCK_AT') === '' ? 5 : n;
+}
+
+// Adds (+) or removes (-) stock for several products at once.
+// deltas = { P001: -2, P003: 1 }. With allowShort=false, refuses if any would go below 0.
+function adjustStock_(deltas, allowShort) {
+  const sh = sheet_(SHEETS.PRODUCTS);
+  const data = sh.getDataRange().getValues();
+  const h = data[0];
+  const idC = h.indexOf('ID'), qC = h.indexOf('Quantity Available'), sC = h.indexOf('Stock'), nC = h.indexOf('Name');
+  if (qC < 0) return { ok: true };
+  const lowAt = lowStockAt_();
+  const rows = {};
+  for (let i = 1; i < data.length; i++) rows[String(data[i][idC]).trim()] = i;
+  const short = [];
+  Object.keys(deltas).forEach(id => {
+    const i = rows[id];
+    if (i === undefined) return;
+    const q = quantityOf_(data[i][qC]);
+    if (q !== null && q + deltas[id] < 0) short.push({ id: id, name: data[i][nC], left: q });
+  });
+  if (short.length && !allowShort) return { ok: false, short: short };
+  Object.keys(deltas).forEach(id => {
+    const i = rows[id];
+    if (i === undefined) return;
+    const q = quantityOf_(data[i][qC]);
+    if (q === null) return;                                  // unlimited: nothing to track
+    const nq = Math.max(0, q + deltas[id]);
+    sh.getRange(i + 1, qC + 1).setValue(nq);
+    if (sC >= 0) sh.getRange(i + 1, sC + 1).setValue(stockLabel_(data[i][sC] === 'Sold out' && deltas[id] < 0 ? 'Sold out' : '', nq, lowAt));
+  });
+  clearProductCache_();
+  return { ok: true };
 }
 
 // Turns a Google Drive share link into a direct image link the website can show.
@@ -198,14 +265,22 @@ function placeOrder_(b) {
     const id = String(it && it.id || '').trim();
     const qty = Math.floor(Number(it && it.qty));
     if (!catalog[id]) return { ok: false, error: 'An item in your cart is no longer available. Please refresh the menu.' };
-    if (!(qty >= 1 && qty <= MAX_QTY_PER_ITEM)) return { ok: false, error: 'Invalid quantity for ' + catalog[id].name + '.' };
-    if (!catalog[id].available) return { ok: false, error: catalog[id].name + ' is not available right now.' };
+    if (!catalog[id].available) return { ok: false, error: catalog[id].name + ' is sold out. Please remove it from your cart.' };
+    if (!(qty >= 1)) return { ok: false, error: 'Invalid quantity for ' + catalog[id].name + '.' };
     merged[id] = (merged[id] || 0) + qty;
+  }
+
+  for (const id in merged) {
+    const p = catalog[id];
+    if (merged[id] > p.maxQty) {
+      return { ok: false, error: p.quantity !== null && merged[id] > p.quantity
+        ? 'Only ' + p.quantity + ' ' + p.name + ' left. Please lower the quantity.'
+        : 'You can order up to ' + MAX_QTY_PER_ITEM + ' of ' + p.name + '.' };
+    }
   }
 
   const lines = Object.keys(merged).map(id => {
     const p = catalog[id], qty = merged[id];
-    if (qty > MAX_QTY_PER_ITEM) throw new Error('Too many of ' + p.name);
     return { id: id, name: p.name, qty: qty, price: p.price, lineTotal: p.price * qty, image: p.images[0] || '' };
   });
 
@@ -213,19 +288,30 @@ function placeOrder_(b) {
   const deliveryFee = mode === 'Delivery' ? Number(getSetting_('DELIVERY_FEE')) || 0 : 0;
   const total = subtotal + deliveryFee;
 
-  // ---- Write the order (lock so two customers never get the same ID)
+  // ---- Reserve stock and write the order. The lock means two customers can never
+  //      buy the last item twice or get the same order number.
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   let orderId, placedAt;
   try {
+    const deltas = {};
+    lines.forEach(l => deltas[l.id] = -l.qty);
+    const stock = adjustStock_(deltas, false);               // re-reads the latest quantities
+    if (!stock.ok) {
+      const s0 = stock.short[0];
+      return { ok: false, error: s0.left > 0
+        ? 'Only ' + s0.left + ' ' + s0.name + ' left. Please lower the quantity.'
+        : s0.name + ' just sold out. Please remove it from your cart.' };
+    }
     orderId = nextOrderId_();
     placedAt = new Date();
-    sheet_(SHEETS.ORDERS).appendRow([
-      orderId, placedAt, safe_(name), "'" + mobile, safe_(email), mode, safe_(address),
-      lines.map(l => l.qty + 'x ' + l.name).join(', '),
-      subtotal, deliveryFee, total, STATUS.PAYMENT,
-      '', '', '', safe_(notes), '', JSON.stringify(lines)
-    ]);
+    appendByHeaders_(sheet_(SHEETS.ORDERS), {
+      'Order ID': orderId, 'Placed At': placedAt, 'Name': safe_(name), 'Mobile': "'" + mobile,
+      'Email': safe_(email), 'Mode': mode, 'Address': safe_(address),
+      'Items': lines.map(l => l.qty + 'x ' + l.name).join(', '),
+      'Subtotal (PHP)': subtotal, 'Delivery Fee (PHP)': deliveryFee, 'Total (PHP)': total,
+      'Status': STATUS.PAYMENT, 'Customer Notes': safe_(notes), 'Items JSON': JSON.stringify(lines)
+    });
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -316,8 +402,16 @@ function onProductsEdit_(e, sh) {
   const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   const idCol = h.indexOf('ID') + 1, nameCol = h.indexOf('Name') + 1, stockCol = h.indexOf('Stock') + 1;
   if (!idCol || !nameCol) return;
+  const qCol = h.indexOf('Quantity Available') + 1;
+  const firstCol = e.range.getColumn(), lastCol = firstCol + e.range.getNumColumns() - 1;
+  const qtyEdited = qCol && qCol >= firstCol && qCol <= lastCol;
+  const lowAt = qtyEdited ? lowStockAt_() : 0;
   for (let i = 0; i < e.range.getNumRows(); i++) {
     const row = e.range.getRow() + i;
+    if (qtyEdited && stockCol) {
+      const q = quantityOf_(sh.getRange(row, qCol).getValue());
+      if (q !== null) sh.getRange(row, stockCol).setValue(stockLabel_('', q, lowAt));
+    }
     if (!String(sh.getRange(row, nameCol).getValue()).trim()) continue;
     const idCell = sh.getRange(row, idCol);
     if (!String(idCell.getValue()).trim()) {
@@ -344,6 +438,7 @@ function onOrdersEdit_(e, sh) {
     const row = e.range.getRow() + i;
     const status = sh.getRange(row, statusCol).getValue();
     const idx = STATUS_LIST.indexOf(status);
+    syncCancelledStock_(sh, headers, row, status);
     // Fill this step and any skipped earlier steps that are still blank
     [STATUS.BAKING, STATUS.READY, STATUS.DONE].forEach(s => {
       if (idx >= STATUS_LIST.indexOf(s) && idx <= 3) {
@@ -352,6 +447,21 @@ function onOrdersEdit_(e, sh) {
       }
     });
   }
+}
+
+// Cancelled -> put the items back in stock (once). Un-cancelled -> take them out again.
+function syncCancelledStock_(sh, headers, row, status) {
+  const retC = headers.indexOf('Stock Returned') + 1, jsonC = headers.indexOf('Items JSON') + 1;
+  if (!retC || !jsonC) return;
+  const returned = sh.getRange(row, retC).getValue() === 'Yes';
+  const cancelled = status === STATUS.CANCELLED;
+  if (cancelled === returned) return;
+  let lines = [];
+  try { lines = JSON.parse(sh.getRange(row, jsonC).getValue() || '[]'); } catch (err) { return; }
+  const deltas = {};
+  lines.forEach(l => deltas[l.id] = (deltas[l.id] || 0) + (cancelled ? l.qty : -l.qty));
+  adjustStock_(deltas, true);
+  sh.getRange(row, retC).setValue(cancelled ? 'Yes' : '');
 }
 
 // ===== Emails ============================================================
@@ -449,27 +559,24 @@ function setup() {
     o = ss.insertSheet(SHEETS.ORDERS);
     o.getRange(1, 1, 1, ORDER_HEADERS.length).setValues([ORDER_HEADERS]);
   }
+  ensureHeaders_(o, ORDER_HEADERS);
   o.setFrozenRows(1);
-  o.getRange(1, 1, 1, ORDER_HEADERS.length).setFontWeight('bold');
-  o.getRange('L2:L').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS_LIST, true).build());
-  o.getRange('B2:B').setNumberFormat('mmm d, yyyy h:mm am/pm');
-  o.getRange('M2:O').setNumberFormat('mmm d, yyyy h:mm am/pm');
-  o.hideColumns(ORDER_HEADERS.indexOf('Items JSON') + 1);
+  o.getRange(1, 1, 1, o.getLastColumn()).setFontWeight('bold');
+  productCol_(o, 'Status').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS_LIST, true).build());
+  ['Placed At', 'Paid At', 'Ready At', 'Completed At', 'Last Emailed At'].forEach(k => productCol_(o, k).setNumberFormat('mmm d, yyyy h:mm am/pm'));
+  o.hideColumns(o.getRange(1, 1, 1, o.getLastColumn()).getValues()[0].indexOf('Items JSON') + 1);
 
   // Settings
   let s = ss.getSheetByName(SHEETS.SETTINGS);
   if (!s) {
     s = ss.insertSheet(SHEETS.SETTINGS);
-    s.getRange(1, 1, 5, 2).setValues([
-      ['Key', 'Value'],
-      ['SHOP_NAME', 'ORIJIN'],
-      ['DELIVERY_FEE', 80],
-      ['NOTIFY_EMAIL', ''],
-      ['PAYMENT_INSTRUCTIONS', 'Send payment via GCash to 09XX XXX XXXX and reply with your screenshot.']
-    ]);
+    s.getRange(1, 1, 1, 2).setValues([['Key', 'Value']]);
     s.getRange('A1:B1').setFontWeight('bold');
     s.setColumnWidth(2, 420);
   }
+  // Adds any setting that's missing, keeping Jin's existing values
+  const haveKeys = s.getDataRange().getValues().map(r => r[0]);
+  DEFAULT_SETTINGS.forEach(kv => { if (haveKeys.indexOf(kv[0]) < 0) s.appendRow(kv); });
 
   const def = ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
@@ -503,6 +610,8 @@ function styleProducts_(p) {
   productCol_(p, 'Stock').setDataValidation(dv().requireValueInList(STOCK, true).setAllowInvalid(false).build());
   productCol_(p, 'Price (PHP)').setDataValidation(dv().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false)
     .setHelpText('Numbers only, e.g. 85').build()).setNumberFormat('"₱"#,##0.00');
+  productCol_(p, 'Quantity Available').setDataValidation(dv().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false)
+    .setHelpText('A whole number, e.g. 12. Leave blank for no limit.').build());
   ['Calories', 'Protein (g)', 'Carbs (g)', 'Fat (g)'].forEach(k =>
     productCol_(p, k).setDataValidation(dv().requireNumberGreaterThanOrEqualTo(0).setAllowInvalid(false).build()));
   ['Featured on Home', 'Hidden'].forEach(k => productCol_(p, k).insertCheckboxes());
@@ -521,6 +630,8 @@ function onOpen() {
     .addItem('Add a new product', 'menuAddProduct')
     .addItem('Make product photos viewable on the website', 'menuSharePhotos')
     .addItem('Update the website now', 'menuRefreshSite')
+    .addSeparator()
+    .addItem('Email the customer of the selected order', 'menuEmailCustomer')
     .addSeparator()
     .addItem('How to edit the menu', 'menuHelp')
     .addToUi();
@@ -562,6 +673,52 @@ function menuSharePhotos() {
       '\nOpen those photos in Google Drive > Share > "Anyone with the link".' : ''));
 }
 
+// Jin selects any cell in an order's row, then ORIJIN > Email the customer of the selected order.
+// He sees who it goes to and the subject, and nothing is sent until he clicks Yes.
+function menuEmailCustomer() {
+  const ui = SpreadsheetApp.getUi();
+  const sh = SpreadsheetApp.getActiveSheet();
+  if (sh.getName() !== SHEETS.ORDERS) { ui.alert('Open the Orders tab and click a cell in the order\'s row first.'); return; }
+  const row = sh.getActiveRange().getRow();
+  if (row < 2) { ui.alert('Click a cell in the order\'s row first (not the title row).'); return; }
+  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  const vals = sh.getRange(row, 1, 1, headers.length).getValues()[0];
+  const o = {};
+  headers.forEach((k, i) => o[k] = vals[i]);
+  if (!o['Order ID'] || !o['Email']) { ui.alert('This row has no order number or email.'); return; }
+
+  const msg = customerEmail_(o);
+  const ok = ui.alert('Send this email?', 'To: ' + o['Email'] + '\nSubject: ' + msg.subject +
+    '\n\n' + msg.body.slice(0, 500), ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+  MailApp.sendEmail({ to: String(o['Email']), name: getSetting_('SHOP_NAME') || 'ORIJIN', subject: msg.subject, body: msg.body });
+  const sC = headers.indexOf('Last Emailed Status') + 1, tC = headers.indexOf('Last Emailed At') + 1;
+  if (sC) sh.getRange(row, sC).setValue(o['Status']);
+  if (tC) sh.getRange(row, tC).setValue(new Date());
+  SpreadsheetApp.getActiveSpreadsheet().toast('Email sent to ' + o['Email'], 'Sent', 5);
+}
+
+// One message per status, always with the order details
+function customerEmail_(o) {
+  const shop = getSetting_('SHOP_NAME') || 'ORIJIN';
+  const id = o['Order ID'], delivery = o['Mode'] === 'Delivery';
+  const lines = {
+    [STATUS.PAYMENT]: ['is waiting for payment', 'We have your order. ' + (getSetting_('PAYMENT_INSTRUCTIONS') || '')],
+    [STATUS.BAKING]: ['is being baked', 'We received your payment and your order is now being baked!'],
+    [STATUS.READY]: [delivery ? 'is out for delivery' : 'is ready for pick-up',
+      delivery ? 'Your order is baked, packed and on its way to you.' : 'Your order is baked, packed and ready for pick-up.'],
+    [STATUS.DONE]: [delivery ? 'was delivered' : 'was picked up', 'Thank you for ordering, and enjoy!'],
+    [STATUS.CANCELLED]: ['was cancelled', 'Your order has been cancelled. If you have questions, just reply to this email.']
+  }[o['Status']] || ['update', 'Here is an update on your order.'];
+  return {
+    subject: shop + ': order ' + id + ' ' + lines[0],
+    body: 'Hi ' + o['Name'] + ',\n\n' + lines[1] + '\n\nOrder number: ' + id + '\nItems: ' + o['Items'] +
+      '\nTotal: PHP ' + o['Total (PHP)'] + '\nStatus: ' + o['Status'] + '\n' + o['Mode'] +
+      (delivery ? ' to: ' + o['Address'] : '') +
+      '\n\nTrack your order on our website with your order number and this email.\n\n' + shop
+  };
+}
+
 function menuRefreshSite() {
   clearProductCache_();
   SpreadsheetApp.getActiveSpreadsheet().toast('The website will show your latest changes on the next page load.', 'Website updated', 5);
@@ -601,6 +758,12 @@ function readRows_(name) {
     h.forEach((k, i) => o[k] = row[i]);
     return o;
   });
+}
+
+// Writes a row by column NAME, so adding or moving columns never shifts the data
+function appendByHeaders_(sh, obj) {
+  const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  sh.appendRow(h.map(k => obj[k] !== undefined ? obj[k] : ''));
 }
 
 function clean_(v, max) {
