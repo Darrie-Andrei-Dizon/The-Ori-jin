@@ -252,19 +252,33 @@
   const SETTINGS_KEY = 'orijin_settings';
   const MODE_KEY = 'orijin_mode';
 
-  async function loadDeliveryFee() {
+  // Settings (delivery fee, payment instructions). Cached for this tab; a new tab gets fresh values.
+  async function loadSettings() {
     try {
       const c = JSON.parse(sessionStorage.getItem(SETTINGS_KEY) || 'null');
-      if (c) return Number(c.deliveryFee) || 0;
+      if (c) return c;
     } catch (e) {}
     try {
       const res = await OrijinAPI.getSettings();
       if (res.ok) {
         try { sessionStorage.setItem(SETTINGS_KEY, JSON.stringify(res.settings)); } catch (e) {}
-        return Number(res.settings.deliveryFee) || 0;
+        return res.settings;
       }
     } catch (e) {}
-    return 0;
+    return { deliveryFee: 0, paymentInstructions: '' };
+  }
+
+  // Same rules as the backend, so customers see problems before submitting
+  const MOBILE_RE = /^(09\d{9}|\+639\d{9})$/;
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const LAST_ORDER_KEY = 'orijin_last_order';
+  const TRACK_KEY = 'orijin_track';
+
+  function showFieldError(field, msg) {
+    const el = document.querySelector(`[data-error-for="${field}"]`);
+    if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('hidden', !msg);
   }
 
   function initCheckout() {
@@ -336,9 +350,199 @@
     }));
     drawMode();
 
-    loadDeliveryFee().then((fee) => { deliveryFee = fee; if (products.length) drawSummary(); });
+    loadSettings().then((st) => {
+      deliveryFee = Number(st.deliveryFee) || 0;
+      const info = $('#paymentInfo');
+      if (info) info.textContent = st.paymentInstructions || 'Payment instructions will be sent to your email.';
+      if (products.length) drawSummary();
+    });
+
+    // ---- Place the order
+    const btn = $('#placeOrderBtn');
+    const formError = $('#formError');
+    const fields = { name: $('#nameInput'), mobile: $('#mobileInput'), email: $('#emailInput'), address: $('#addressInput') };
+    Object.keys(fields).forEach((k) => fields[k] && fields[k].addEventListener('input', () => showFieldError(k, '')));
+
+    function validate() {
+      const v = {
+        name: (fields.name.value || '').trim(),
+        mobile: (fields.mobile.value || '').replace(/[\s-]/g, ''),
+        email: (fields.email.value || '').trim(),
+        address: fields.address ? (fields.address.value || '').trim() : ''
+      };
+      const errs = {};
+      if (!v.name) errs.name = 'Please enter your full name.';
+      if (!v.mobile) errs.mobile = 'Please enter your mobile number.';
+      else if (!MOBILE_RE.test(v.mobile)) errs.mobile = 'Use an 11-digit number like 09171234567.';
+      if (!v.email) errs.email = 'Please enter your email.';
+      else if (!EMAIL_RE.test(v.email)) errs.email = 'Check your email, e.g. name@email.com.';
+      if (mode === 'Delivery' && !v.address) errs.address = 'Please enter your delivery address, or switch to Pick-up.';
+      ['name', 'mobile', 'email', 'address'].forEach((k) => showFieldError(k, errs[k]));
+      return { v, errs };
+    }
+
+    function showFormError(msg) {
+      if (!formError) return;
+      formError.textContent = msg || '';
+      formError.classList.toggle('hidden', !msg);
+    }
+
+    if (btn) btn.addEventListener('click', async () => {
+      showFormError('');
+      if (!Cart.get().length) { showFormError('Your cart is empty. Add something from the menu first.'); return; }
+      const { v, errs } = validate();
+      const firstBad = Object.keys(errs)[0];
+      if (firstBad) { fields[firstBad] && fields[firstBad].focus(); showFormError('Please fix the highlighted fields.'); return; }
+
+      btn.disabled = true;
+      const label = btn.textContent;
+      btn.textContent = 'Placing your order…';
+      try {
+        const res = await OrijinAPI.placeOrder({
+          name: v.name, mobile: v.mobile, email: v.email, mode: mode,
+          address: mode === 'Delivery' ? v.address : '', notes: ''
+        }, Cart.get());
+        if (!res.ok) { showFormError(res.error || 'Something went wrong. Please try again.'); return; } // cart is kept
+        try { sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(res.order)); } catch (e) {}
+        Cart.clear();
+        location.href = 'confirmation.html';
+      } catch (err) {
+        showFormError('We could not reach the shop. Check your connection and try again. Your cart is saved.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
+    });
     loadProducts((p) => { products = p; drawSummary(); },
       (msg) => { list.innerHTML = `<p class="text-body-md text-white/90 italic">${esc(msg)}</p>`; });
+  }
+
+  // ---------- confirmation page ----------
+  function goTrack(orderId, email) {
+    try { sessionStorage.setItem(TRACK_KEY, JSON.stringify({ orderId, email })); } catch (e) {}
+    location.href = 'tracking.html';
+  }
+
+  function initConfirmation() {
+    const box = $('#confItems');
+    if (!box) return;
+    let o = null;
+    try { o = JSON.parse(sessionStorage.getItem(LAST_ORDER_KEY) || 'null'); } catch (e) {}
+    if (!o) {
+      box.innerHTML = '<p class="text-body-xs text-primary">No recent order found on this device. <a href="tracking.html" class="font-bold underline">Track an order</a></p>';
+      $('#confOrderId').textContent = 'Order';
+      return;
+    }
+    $('#confOrderId').textContent = 'Order #' + o.orderId;
+    $('#confStatus').innerHTML = 'Status: <b>' + esc(o.status) + '</b>';
+    box.innerHTML = o.items.map((l) => `
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          ${l.image ? `<img src="${esc(l.image)}" alt="${esc(l.name)}" class="w-12 h-12 rounded-xl object-cover border border-primary/20">` : '<div class="w-12 h-12 rounded-xl border border-primary/20"></div>'}
+          <div>
+            <h3 class="font-headline text-title-md text-primary leading-tight">${esc(l.name)}</h3>
+            <span class="text-body-xs text-primary font-body">Qty ${l.qty} × ${peso(l.price)}</span>
+          </div>
+        </div>
+        <span class="font-title text-body-md text-primary font-semibold">${peso(l.lineTotal)}</span>
+      </div>`).join('');
+    $('#confSubtotal').textContent = peso(o.subtotal);
+    $('#confFee').textContent = peso(o.deliveryFee);
+    $('#confTotal').textContent = peso(o.total);
+    const delivery = o.mode === 'Delivery';
+    $('#confDetailsTitle').textContent = delivery ? 'Delivery Details' : 'Pick-up Details';
+    const row = (k, v) => `<span class="font-title font-bold">${k}</span><span>${esc(v)}</span>`;
+    $('#confDetails').innerHTML = row('Name', o.name) + row(delivery ? 'Address' : 'Mode', delivery ? o.address : 'Pick-up') +
+      row('Phone', o.mobile) + row('Email', o.email);
+    loadSettings().then((st) => {
+      $('#confPayment').textContent = st.paymentInstructions || 'Payment instructions were sent to your email.';
+    });
+    const t = $('#confTrack');
+    if (t) t.addEventListener('click', (e) => { e.preventDefault(); goTrack(o.orderId, o.email); });
+  }
+
+  // ---------- tracking page ----------
+  const STEP_ICON = { payment: 'credit_card', baking: 'microwave', ready: 'local_shipping', done: 'package_2' };
+
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }) + '  |  ' +
+      d.toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function initTracking() {
+    const form = $('#trkForm');
+    if (!form) return;
+    const idIn = $('#trkIdInput'), emIn = $('#trkEmailInput'), err = $('#trkError'), result = $('#trkResult');
+    const showErr = (m) => { err.textContent = m || ''; err.classList.toggle('hidden', !m); };
+
+    async function lookup(orderId, email) {
+      showErr('');
+      if (!orderId || !email) { showErr('Enter your order number and email.'); return; }
+      result.hidden = true;
+      showErr('Looking up your order…');
+      try {
+        const res = await OrijinAPI.trackOrder(orderId, email);
+        if (!res.ok) { showErr(res.error); return; }
+        showErr('');
+        render(res.order);
+      } catch (e) {
+        showErr('We could not reach the shop. Please try again.');
+      }
+    }
+
+    function render(o) {
+      $('#trkOrderId').textContent = 'Order #' + o.orderId;
+      $('#trkCancelled').hidden = !o.cancelled;
+      $('#trkItems').innerHTML = o.items.map((l) => `
+        <div class="flex items-center gap-3">
+          ${l.image ? `<img src="${esc(l.image)}" alt="${esc(l.name)}" class="w-14 h-14 rounded-2xl object-cover border border-primary/20">` : '<div class="w-14 h-14 rounded-2xl border border-primary/20"></div>'}
+          <div>
+            <h2 class="font-headline text-title-md text-primary leading-tight">${esc(l.name)}</h2>
+            <span class="text-body-xs text-primary font-body">Qty ${l.qty}</span>
+          </div>
+        </div>`).join('');
+      $('#trkSteps').innerHTML = o.steps.map((st, i) => {
+        const line = i < o.steps.length - 1
+          ? `<div class="absolute left-[27px] top-14 h-6 ${o.steps[i + 1].done ? 'w-0.5 bg-primary' : 'border-l-2 border-dashed border-primary'}"></div>` : '';
+        const circle = st.done
+          ? 'w-14 h-14 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-sm shrink-0'
+          : 'w-14 h-14 rounded-full border-2 border-primary bg-surface text-primary flex items-center justify-center shrink-0';
+        const when = st.done && st.at ? fmtTime(st.at) : (st.done ? 'Done' : 'Not yet');
+        return `
+          <div class="flex items-center gap-4 relative z-10" data-step="${esc(st.key)}" data-done="${st.done}">
+            ${line}
+            <div class="${circle}"><span class="material-symbols-outlined text-headline-md">${STEP_ICON[st.key] || 'check'}</span></div>
+            <div>
+              <h3 class="font-headline text-headline-sm text-primary leading-tight">${esc(st.label)}</h3>
+              <p class="text-body-xs text-primary font-body mt-0.5">${esc(when)}</p>
+            </div>
+          </div>`;
+      }).join('');
+      result.hidden = false;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      lookup(idIn.value.trim(), emIn.value.trim());
+    });
+
+    // Arrived from the home page or confirmation page (kept out of the URL for privacy)
+    let pre = null;
+    try { pre = JSON.parse(sessionStorage.getItem(TRACK_KEY) || 'null'); sessionStorage.removeItem(TRACK_KEY); } catch (e) {}
+    const q = new URLSearchParams(location.search);
+    if (!pre && q.get('orderId')) pre = { orderId: q.get('orderId'), email: q.get('email') || '' };
+    if (pre) { idIn.value = pre.orderId || ''; emIn.value = pre.email || ''; lookup(idIn.value.trim(), emIn.value.trim()); }
+  }
+
+  function initHomeTrackForm() {
+    const f = $('#homeTrackForm');
+    if (!f) return;
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      goTrack(f.orderId.value.trim(), f.email.value.trim());
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -347,5 +551,8 @@
     initMenu();
     initProduct();
     initCheckout();
+    initConfirmation();
+    initTracking();
+    initHomeTrackForm();
   });
 })();
