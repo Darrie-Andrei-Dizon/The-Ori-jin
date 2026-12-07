@@ -1,0 +1,103 @@
+/* ORIJIN – shared styles that Tailwind classes can't express. */
+:root { --blue: #084BAC; --butter: #FFF2A3; --cream: #FFFDF6; }
+html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+body { background: var(--cream); }
+::selection { background: var(--butter); color: var(--blue); }
+
+.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; overflow: hidden;
+  white-space: nowrap; vertical-align: middle; font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+.icon-fill { font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+
+/* Halftone dots: the shop's print-style signature */
+.halftone { background-image: radial-gradient(var(--blue) 1.3px, transparent 1.4px); background-size: 9px 9px; }
+.halftone-butter { background-image: radial-gradient(var(--butter) 1.3px, transparent 1.4px); background-size: 9px 9px; }
+.halftone-fade { -webkit-mask-image: radial-gradient(circle at 70% 30%, #000 0 35%, transparent 70%);
+  mask-image: radial-gradient(circle at 70% 30%, #000 0 35%, transparent 70%); }
+
+/* Scalloped edge, like a pastry-box ribbon or a paper doily */
+.scallop-bottom { --s: 14px; -webkit-mask: radial-gradient(var(--s) at 50% 100%, #0000 98%, #000) 50% 0 / calc(var(--s) * 2) 100% repeat-x;
+  mask: radial-gradient(var(--s) at 50% 100%, #0000 98%, #000) 50% calc(100% + 0px) / calc(var(--s) * 2) 100% repeat-x; }
+.scallop-edge { height: 14px; background: radial-gradient(circle at 10px -2px, transparent 10px, var(--blue) 10.5px) 0 0 / 20px 14px repeat-x; }
+.scallop-edge-cream { height: 14px; background: radial-gradient(circle at 10px 16px, transparent 10px, var(--cream) 10.5px) 0 0 / 20px 14px repeat-x; }
+
+/* Sticker buttons: press down onto their own shadow */
+.btn-pop { box-shadow: 0 3px 0 0 var(--blue); transition: transform .12s ease-out, box-shadow .12s ease-out, background-color .15s; }
+.btn-pop:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 0 0 var(--blue); }
+.btn-pop:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 0 var(--blue); }
+.btn-solid { box-shadow: 0 3px 0 0 #06357A; transition: transform .12s ease-out, box-shadow .12s ease-out, background-color .15s; }
+.btn-solid:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 0 0 #06357A; }
+.btn-solid:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 0 #06357A; }
+
+/* Focus that is always visible on cream or blue */
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 10px; }
+.on-blue :focus-visible, .on-blue:focus-visible { outline-color: var(--butter); }
+
+/* Product cards */
+.card { transition: transform .18s ease-out, box-shadow .18s ease-out; }
+@media (hover: hover) { .card:hover { transform: translateY(-3px); box-shadow: 0 6px 0 0 var(--blue); } }
+.card img.ph { transition: transform .5s ease-out; }
+@media (hover: hover) { .card:hover img.ph { transform: scale(1.05); } }
+
+/* Images fade in once loaded (ui.js adds .is-loaded) */
+img.fade { opacity: 0; transition: opacity .35s ease-out; }
+img.fade.is-loaded { opacity: 1; }
+
+/* Skeleton shimmer while the menu loads */
+.skel { position: relative; overflow: hidden; background: #F3EDCF; border-radius: 14px; }
+.skel::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent); animation: shimmer 1.2s infinite; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+
+/* Cart count bubble bump */
+@keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.45); } 70% { transform: scale(.9); } 100% { transform: scale(1); } }
+.bump { animation: bump .45s ease-out; }
+
+/* Cart drawer */
+.drawer-backdrop { opacity: 0; transition: opacity .25s ease-out; }
+.drawer-panel { transform: translateX(100%); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.drawer-open .drawer-backdrop { opacity: 1; }
+.drawer-open .drawer-panel { transform: none; }
+
+/* Toasts */
+.toast { transform: translateY(16px); opacity: 0; transition: transform .25s ease-out, opacity .25s ease-out; }
+.toast.show { transform: none; opacity: 1; }
+
+/* Filters panel and dropdowns open with a short drop */
+@keyframes drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.drop { animation: drop .16s ease-out; }
+
+/* Home hero: the one entrance on the site */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes settle { from { opacity: 0; transform: rotate(-6deg) scale(.94); } to { opacity: 1; transform: rotate(-2.5deg) scale(1); } }
+.hero-rise > * { animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+.hero-rise > *:nth-child(2) { animation-delay: .08s; }
+.hero-rise > *:nth-child(3) { animation-delay: .16s; }
+.hero-rise > *:nth-child(4) { animation-delay: .24s; }
+.hero-photo { transform: rotate(-2.5deg); animation: settle .8s .1s cubic-bezier(.2,.8,.2,1) both; }
+.sticker { animation: settle .7s .45s cubic-bezier(.2,.8,.2,1) both; }
+
+/* Tracking progress fill */
+.track-fill { transition: width .9s cubic-bezier(.2,.8,.2,1), height .9s cubic-bezier(.2,.8,.2,1); }
+
+/* Quantity number tick */
+@keyframes tick { from { transform: translateY(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
+.tick { display: inline-block; animation: tick .18s ease-out; }
+
+/* Category pills scroll without a scrollbar on phones */
+.no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Scroll-snap photo gallery on the product page */
+.snap-row { scroll-snap-type: x mandatory; } .snap-row > * { scroll-snap-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .hero-photo { transform: rotate(-2.5deg); }
+}
+
+/* Form fields */
+input.field, select.field, textarea.field { width: 100%; height: 48px; border-radius: 9999px; border: 2px solid var(--blue);
+  background: #fff; color: var(--blue); padding: 0 18px; font-size: 15px; transition: box-shadow .15s, border-color .15s; }
+input.field::placeholder, textarea.field::placeholder { color: rgba(8,75,172,.4); }
+input.field:focus, select.field:focus, textarea.field:focus { outline: none; box-shadow: 0 0 0 4px var(--butter), 0 0 0 6px var(--blue); border-color: var(--blue); }
+.field[aria-invalid="true"] { border-color: #B3261E; background: #FFF6F5; }

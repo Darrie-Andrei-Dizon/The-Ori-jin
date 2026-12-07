@@ -116,11 +116,19 @@ Type the new category name in the **Category** column (for example `Pies`). It a
 | **Delivered / Picked Up** | When the customer has it |
 | **Cancelled** | If the order won't go ahead |
 
-Customers track an order on the home page under **Where's my order?** with their order number and email. The **Internal Notes** column is only for you; customers never see it.
+Customers track an order on the home page under **Where's my order?** with their order number and email. **Customer Notes** shows anything the customer wrote at checkout (a message for the box, allergies, a pick-up time). The **Internal Notes** column is only for you; customers never see it.
 
 ### Your dashboard
 
 The **Dashboard** tab shows all orders **grouped by status**, and a **To bake by date** list: for each pick-up or delivery date, how many of each product you need. It updates by itself when an order comes in or you change a status; to update it any time, use **ORIJIN → Refresh dashboard**. Don't type in the Dashboard tab, because it's rebuilt each time.
+
+---
+
+## What customers see
+
+- The bar at the top of every page shows your next bake day from `FULFILLMENT_DATES` and counts down to the cut-off, so keep those dates up to date.
+- At checkout and on the confirmation page there are **Copy GCash number** and **Copy amount** buttons. They use the first mobile number in `PAYMENT_INSTRUCTIONS`, so keep your GCash number written there (e.g. `0917 123 4567`).
+- Product pages have a **Share** button and an **Ask about this bake** button that opens your Facebook page.
 
 ---
 

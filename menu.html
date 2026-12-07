@@ -1,199 +1,86 @@
-﻿<!DOCTYPE html><html lang="en"><head>
+<!DOCTYPE html>
+<html lang="en">
+<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Catalog — Orijin Pastries</title>
+  <title>The menu – ORIJIN</title>
+  <meta name="description" content="Browse ORIJIN's bread, cookies and cakes. Everything is baked to order.">
+  <meta name="theme-color" content="#084BAC">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ORIJIN">
+  <meta property="og:title" content="The menu – ORIJIN">
+  <meta property="og:description" content="Browse ORIJIN's bread, cookies and cakes. Everything is baked to order.">
+  <meta property="og:image" content="https://darrie-andrei-dizon.github.io/The-Ori-jin/images/hero.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23084BAC'/%3E%3Ctext x='32' y='45' font-family='Arial Black,Arial' font-weight='900' font-size='36' text-anchor='middle' fill='%23FFF2A3'%3EO%3C/text%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
-globalThis.tailwind = globalThis.tailwind || {};
-globalThis.tailwind.config = {
-  darkMode: 'class',
-  theme: {
-    extend: {
-      colors: {
-        'primary': '#084BAC',
-        'on-primary': '#FFFFFF',
-        'secondary': '#FFF2A3',
-        'on-secondary': '#084BAC',
-        'surface': '#FFFDF6',
-        'on-surface': '#084BAC',
-        'surface-variant': '#FFF8D6',
-        'on-surface-variant': '#084BAC',
-        'outline': '#084BAC',
-        'outline-light': '#7EA4E3',
-        'light-primary': '#084BAC',
-        'light-on-primary': '#FFFFFF',
-        'light-secondary': '#FFF2A3',
-        'light-on-secondary': '#084BAC',
-        'light-surface': '#FFFDF6',
-        'light-on-surface': '#084BAC',
-        'light-surface-variant': '#FFF8D6',
-        'light-on-surface-variant': '#084BAC',
-        'light-outline': '#084BAC',
-        'dark-primary': '#7EA4E3',
-        'dark-on-primary': '#031F4D',
-        'dark-secondary': '#FFF2A3',
-        'dark-on-secondary': '#084BAC',
-        'dark-surface': '#0A192F',
-        'dark-on-surface': '#E8F0FE',
-        'dark-surface-variant': '#132D56',
-        'dark-on-surface-variant': '#E8F0FE',
-        'dark-outline': '#7EA4E3',
-      },
-      borderRadius: {
-        'sm': '8px',
-        'DEFAULT': '12px',
-        'md': '16px',
-        'lg': '24px',
-        'xl': '32px',
-        'full': '9999px',
-      },
-      spacing: {
-        'gutter-xs': '4px',
-        'gutter-sm': '8px',
-        'gutter-md': '16px',
-        'gutter-lg': '24px',
-        'gutter-xl': '32px',
-        'section': '40px',
-        'page-margin': '16px',
-      },
-      fontFamily: {
-        'display': ['"Boogaloo"', 'sans-serif'],
-        'headline': ['"Boogaloo"', 'sans-serif'],
-        'title': ['"Capriola"', 'sans-serif'],
-        'body': ['"Capriola"', 'sans-serif'],
-        'label': ['"Capriola"', 'sans-serif'],
-      },
-      fontSize: {
-        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '0px', fontWeight: '400' }],
-        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-xl': ['36px', { lineHeight: '42px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-xl-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
-        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
-        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
-        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-xs': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '400' }],
-        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
-        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
-        'label-sm': ['10px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
-      },
-      transitionDuration: {
-        'state-change': '120ms',
-        'surface-enter': '200ms',
-      },
-      transitionDelay: {
-        'state-change': '0ms',
-        'surface-enter': '0ms',
-      },
-      transitionTimingFunction: {
-        'state-change': 'ease-out',
-        'surface-enter': 'cubic-bezier(0, 0, 0.2, 1)',
-      },
-    },
-  },
-};
-if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
-</script>
-  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&amp;family=Capriola&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
-  <style>
-    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
-    .halftone-bg {
-      background-image: radial-gradient(#084BAC 1.2px, transparent 1.2px);
-      background-size: 8px 8px;
-    }
-  </style>
+  <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&family=Capriola&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="ui.css">
 </head>
-<body class="bg-surface text-on-surface font-body antialiased min-h-[884px]" data-stitch-vh="min-h-[884px]===min-h-screen">
-  <div class="w-full max-w-[420px] mx-auto min-h-[884px] bg-surface flex flex-col shadow-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
-    
-    <!-- Top Header Navigation -->
-    <header class="bg-surface px-4 py-3 border-b border-primary/10 flex items-center justify-between sticky top-0 z-30">
-      <a href="index.html" class="flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md">
-        <span class="font-headline text-headline-lg tracking-wider text-primary">ORIJIN</span>
-      </a>
-      <nav class="flex items-center gap-4">
-        <a href="menu.html" class="font-title text-body-xs text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-primary rounded">Shop</a>
-        <a href="tracking.html" class="font-title text-body-xs text-primary hover:opacity-80 focus-visible:ring-2 focus-visible:ring-primary rounded">Track order</a>
-        <a href="checkout.html" class="bg-primary text-on-primary px-3 py-1.5 rounded-full font-title text-body-xs inline-flex items-center gap-1 shadow-sm active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">
-          <span class="material-symbols-outlined text-title-md">shopping_cart</span>
-          <span data-cart-count>Cart (0)</span>
-        </a>
-      </nav>
-    </header>
+<body class="bg-surface text-primary font-body antialiased min-h-screen flex flex-col">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] bg-secondary text-primary px-4 py-2 rounded-full font-title">Skip to content</a>
+  <div data-site-header></div>
 
-    <main class="flex-1 flex flex-col">
-      <!-- Catalog Header Banner -->
-      <section class="bg-secondary/70 px-5 pt-7 pb-6 relative overflow-hidden">
-        <div class="absolute -right-4 -bottom-4 w-36 h-36 halftone-bg opacity-30 rounded-full pointer-events-none"></div>
-        <h1 class="font-headline text-display-lg-mobile text-primary leading-tight mb-2">
-          The Catalog
-        </h1>
-        <p class="text-body-xs text-primary leading-relaxed max-w-[320px]">
-          Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit.
-        </p>
-      </section>
+  <main id="main" class="flex-1">
+    <section class="relative overflow-hidden bg-secondary border-b-2 border-primary/10">
+      <div class="absolute -right-8 -top-12 w-72 h-72 halftone halftone-fade opacity-40 pointer-events-none" aria-hidden="true"></div>
+      <div class="relative max-w-shop mx-auto px-5 py-10 md:py-14">
+        <h1 class="font-display text-display-lg md:text-[64px] md:leading-[64px] text-primary">The menu</h1>
+        <p class="mt-2 text-body-md md:text-body-lg text-primary/90 max-w-xl">Everything is baked to order. Add what you like, then pick your delivery or pick-up day at checkout.</p>
+        <label class="mt-6 relative block max-w-md">
+          <span class="sr-only">Search the menu</span>
+          <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-primary/70" aria-hidden="true">search</span>
+          <input id="menuSearch" type="search" placeholder="Search cookies, ube, chocolate…" autocomplete="off"
+            class="w-full h-12 pl-12 pr-4 rounded-full border-2 border-primary bg-surface text-primary placeholder-primary/45 shadow-pop focus:ring-0 focus:border-primary">
+        </label>
+      </div>
+    </section>
 
-      <!-- Category Filter Pills & Filters dropdown -->
-      <section class="px-4 py-4 bg-surface flex items-start justify-between gap-2">
-        <div id="categoryPills" class="flex flex-wrap items-center gap-1.5 min-w-0">
-          <button type="button" class="bg-primary text-on-primary px-4 py-1.5 rounded-full font-title text-body-xs">All</button>
-        </div>
+    <section class="sticky top-16 z-30 bg-surface/95 backdrop-blur border-b-2 border-primary/10">
+      <div class="max-w-shop mx-auto px-5 py-3 flex items-center gap-3">
+        <div id="categoryPills" class="no-scrollbar flex-1 min-w-0 flex items-center gap-2 overflow-x-auto py-1" role="group" aria-label="Categories"></div>
         <div class="relative shrink-0">
-          <button id="filtersBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filtersPanel" class="border-2 border-primary text-primary px-3 py-1 rounded-full font-title text-body-xs bg-surface flex items-center gap-1 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">
+          <button id="filtersBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="filtersPanel"
+            class="btn-pop h-10 border-2 border-primary text-primary bg-surface rounded-full pl-3 pr-2 font-title text-body-sm inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
             <span>Filters</span>
-            <span id="filtersCount" class="hidden bg-primary text-on-primary rounded-full px-1.5 text-[11px] leading-4"></span>
-            <span id="filtersArrow" class="material-symbols-outlined text-title-md transition-transform">expand_more</span>
+            <span id="filtersCount" class="hidden min-w-[20px] h-5 px-1 rounded-full bg-primary text-on-primary text-label-sm inline-flex items-center justify-center"></span>
+            <span id="filtersArrow" class="material-symbols-outlined text-[18px] transition-transform" aria-hidden="true">expand_more</span>
           </button>
-          <div id="filtersPanel" class="hidden absolute right-0 top-full mt-2 z-30 w-64 max-w-[calc(100vw-2rem)] bg-surface border-2 border-primary rounded-2xl shadow-lg p-4 flex flex-col gap-3 text-primary">
-            <label class="flex flex-col gap-1">
-              <span class="font-title text-body-xs font-bold">Sort by</span>
-              <select id="sortSelect" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <div id="filtersPanel" class="drop hidden absolute right-0 top-full mt-2 z-40 w-72 max-w-[calc(100vw-2.5rem)] bg-surface border-2 border-primary rounded-2xl shadow-pop-lg p-4 flex flex-col gap-4 text-primary">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-title text-body-sm">Sort by</span>
+              <select id="sortSelect" class="h-11 rounded-full border-2 border-primary bg-surface text-primary text-body-sm pl-4 focus:ring-0 focus:border-primary">
                 <option value="featured">Recommended</option>
                 <option value="price-asc">Price: low to high</option>
                 <option value="price-desc">Price: high to low</option>
                 <option value="name">Name: A to Z</option>
               </select>
             </label>
-            <label class="flex items-center gap-2 text-body-xs cursor-pointer">
-              <input id="availableOnly" type="checkbox" class="w-4 h-4 accent-[#084BAC]">
+            <label class="flex items-center gap-2.5 text-body-sm cursor-pointer">
+              <input id="availableOnly" type="checkbox" class="w-5 h-5 rounded border-2 border-primary text-primary focus:ring-primary">
               <span>Hide sold-out items</span>
             </label>
-            <div class="flex justify-between gap-2 pt-1">
-              <button id="filtersReset" type="button" class="text-body-xs font-bold underline focus-visible:ring-2 focus-visible:ring-primary rounded">Reset</button>
-              <button id="filtersDone" type="button" class="bg-primary text-on-primary px-4 py-1.5 rounded-full font-title text-body-xs active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">Done</button>
+            <div class="flex items-center justify-between pt-1">
+              <button id="filtersReset" type="button" class="text-body-sm underline underline-offset-2">Reset</button>
+              <button id="filtersDone" type="button" class="btn-solid bg-primary text-on-primary rounded-full px-5 py-2 font-title text-body-sm">Done</button>
             </div>
           </div>
         </div>
-      </section>
-
-      <!-- Product Grid (3x3 matching reference) -->
-      <section class="px-4 pb-8 bg-surface">
-        <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <p class="col-span-full text-body-xs text-primary italic text-center py-6">Loading menu…</p>
-        </div>
-      </section>
-    </main>
-
-    <!-- Footer -->
-    <footer class="bg-primary text-on-primary px-4 py-4 flex items-center justify-between">
-      <span class="font-headline text-headline-lg tracking-wider text-secondary">ORIJIN</span>
-      <div class="flex items-center gap-3">
-        <a href="https://www.instagram.com/the.orijin_?bqrl=MTVsNXp2aXJyb3Bucg%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener noreferrer" aria-label="ORIJIN on Instagram" class="hover:opacity-80 focus-visible:ring-2 focus-visible:ring-secondary rounded">
-          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"></path></svg>
-        </a>
-        <a href="https://www.facebook.com/the.orijinbakes" target="_blank" rel="noopener noreferrer" aria-label="ORIJIN on Facebook" class="hover:opacity-80 focus-visible:ring-2 focus-visible:ring-secondary rounded">
-          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M9 8H6v4h3v12h5V12h3.642L18 8h-4V6.333C14 5.374 14.5 5 15.5 5H18V0h-3.808C10.595 0 9 1.583 9 4.615V8z"></path></svg>
-        </a>
       </div>
-    </footer>
-  </div>
+    </section>
 
-
+    <section class="max-w-shop mx-auto w-full px-5 py-6 md:py-8">
+      <p id="resultCount" class="text-body-sm text-primary/80 mb-4" aria-live="polite"></p>
+      <div id="productGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5"></div>
+    </section>
+  </main>
+  <div data-site-footer></div>
   <script src="api.js"></script>
+  <script src="ui.js"></script>
   <script src="shop.js"></script>
-</body></html>
+</body>
+</html>

@@ -8,27 +8,45 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (sel) => document.querySelector(sel);
+  const UI = window.OrijinUI || { toast() {}, openCart() {} };
   const priceText = (p) => (p.price > 0 ? peso(p.price) : 'Price soon');
   const productUrl = (p) => 'product.html?id=' + encodeURIComponent(p.id);
+  const inCartQty = (id) => (Cart.get().find((i) => i.id === id) || {}).qty || 0;
+  const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function badge(stock, size) {
-    const pad = size === 'lg' ? 'px-3 py-1' : 'px-2 py-0.5';
+    const pad = size === 'lg' ? 'px-3 py-1 text-body-xs' : 'px-2.5 py-0.5 text-label-sm';
     const look = stock === 'Sold out'
-      ? 'bg-surface-variant text-primary border border-primary/40'
+      ? 'bg-surface text-primary border-2 border-primary/50'
       : stock === 'Low stock'
-        ? 'bg-secondary text-on-secondary border border-primary'
-        : 'bg-primary text-on-primary';
-    return `<span class="inline-block ${look} text-label-sm font-title ${pad} rounded-full mb-1">${esc(stock)}</span>`;
+        ? 'bg-secondary text-primary border-2 border-primary'
+        : 'bg-primary text-on-primary border-2 border-primary';
+    return `<span class="inline-block ${look} font-title ${pad} rounded-full">${esc(stock)}</span>`;
   }
 
   function photo(p, cls) {
     return p.images.length
-      ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}" loading="lazy" class="${cls}">`
-      : `<div class="w-full h-full flex items-center justify-center font-headline text-headline-sm text-primary/40">ORIJIN</div>`;
+      ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}" loading="lazy" class="fade ph ${cls}">`
+      : `<div class="w-full h-full flex items-center justify-center halftone opacity-20"></div>`;
   }
 
-  function message(el, text) {
-    if (el) el.innerHTML = `<p class="col-span-full text-body-xs text-primary italic text-center py-6">${esc(text)}</p>`;
+  function message(el, text, action) {
+    if (el) el.innerHTML = `
+      <div class="col-span-full flex flex-col items-center text-center gap-3 py-14">
+        <div class="w-20 h-20 rounded-full halftone opacity-25"></div>
+        <p class="font-headline text-headline-md text-primary max-w-sm">${esc(text)}</p>
+        ${action || ''}
+      </div>`;
+  }
+
+  function skeletons(el, n) {
+    if (!el) return;
+    el.innerHTML = Array.from({ length: n }, () => `
+      <div class="rounded-2xl border-2 border-primary/15 p-2.5" aria-hidden="true">
+        <div class="skel aspect-square"></div>
+        <div class="skel h-4 w-3/4 mt-3"></div>
+        <div class="skel h-4 w-1/3 mt-2"></div>
+      </div>`).join('');
   }
 
   // Shows the last copy right away, then refreshes with Jin's latest data
@@ -48,14 +66,12 @@
       try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(res.products)); } catch (e) {}
       render(res.products);
     } catch (err) {
-      if (!shown) onFail('Could not load the menu. Please refresh the page.');
+      if (!shown) onFail('We couldn\'t load the menu. Check your connection and refresh.');
     }
   }
 
   function updateCartCount() {
-    document.querySelectorAll('[data-cart-count]').forEach((el) => {
-      el.textContent = `Cart (${Cart.count()})`;
-    });
+    document.querySelectorAll('[data-cart-count]').forEach((el) => { el.textContent = `Cart (${Cart.count()})`; });
   }
 
   function categoriesOf(products) {
@@ -66,68 +82,120 @@
     });
   }
 
-  // ---------- cards ----------
-  function menuCard(p) {
-    const btn = p.available
-      ? `<button type="button" data-add="${esc(p.id)}" class="bg-primary text-on-primary px-3 py-1 rounded-full font-headline text-body-xs active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">Add to cart</button>`
-      : `<button type="button" disabled class="border-2 border-primary/40 text-primary/50 px-3 py-1 rounded-full font-headline text-body-xs cursor-not-allowed">${p.stock === 'Sold out' ? 'Sold out' : 'Unavailable'}</button>`;
-    return `
-      <div class="bg-surface border-2 border-primary rounded-2xl p-3 flex flex-col justify-between">
-        <a href="${productUrl(p)}" class="block w-full h-32 rounded-xl overflow-hidden mb-2 bg-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-          ${photo(p, 'w-full h-full object-cover')}
-        </a>
-        <div>
-          ${badge(p.stock)}
-          <h2 class="font-headline text-headline-sm text-primary leading-tight"><a href="${productUrl(p)}" class="hover:underline">${esc(p.name)}</a></h2>
-          <p class="text-body-xs text-primary font-medium italic mb-2">${p.calories ? p.calories + ' cal' : '&nbsp;'}</p>
-        </div>
-        <div class="flex items-center justify-between pt-1">
-          <span class="font-title text-body-md text-primary font-semibold">${priceText(p)}</span>
-          ${btn}
-        </div>
+  // ---------- product card (menu, home, "you might also like") ----------
+  // When the item is already in the cart, the button turns into a − qty + stepper.
+  function cardAction(p) {
+    if (!p.available) {
+      return `<span class="h-10 px-3 rounded-full border-2 border-primary/30 text-primary/50 font-title text-label-sm whitespace-nowrap inline-flex items-center">${p.stock === 'Sold out' ? 'Sold out' : 'Unavailable'}</span>`;
+    }
+    const q = inCartQty(p.id), max = p.maxQty || 50;
+    if (!q) {
+      return `<button type="button" data-add="${esc(p.id)}" class="btn-solid h-10 w-10 sm:w-auto sm:px-4 rounded-full bg-primary text-on-primary font-title text-body-sm inline-flex items-center justify-center gap-1" aria-label="Add ${esc(p.name)} to cart">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span><span class="hidden sm:inline">Add</span></button>`;
+    }
+    return `<div class="h-10 rounded-full bg-primary text-on-primary inline-flex items-center" role="group" aria-label="${esc(p.name)} in cart">
+        <button type="button" data-card-dec="${esc(p.id)}" class="w-9 h-full font-headline text-headline-md" aria-label="One less ${esc(p.name)}">−</button>
+        <span class="min-w-[1.5rem] text-center font-title text-body-sm"><span class="${reduced ? '' : 'tick'}">${q}</span></span>
+        <button type="button" data-card-inc="${esc(p.id)}" ${q >= max ? 'disabled' : ''} class="w-9 h-full font-headline text-headline-md disabled:opacity-40" aria-label="One more ${esc(p.name)}">+</button>
       </div>`;
   }
 
-  function homeCard(p) {
+  function productCard(p) {
+    const few = p.available && p.quantity !== null && p.quantity !== undefined && p.quantity <= 5;
     return `
-      <div class="bg-surface border-2 border-primary rounded-2xl p-3 flex flex-col justify-between">
-        <div class="w-full h-28 rounded-xl overflow-hidden mb-2 bg-surface-variant">
+      <article class="card relative rounded-2xl border-2 border-primary bg-surface p-2.5 flex flex-col" data-card="${esc(p.id)}">
+        <a href="${productUrl(p)}" class="relative block aspect-square rounded-xl overflow-hidden bg-surface-variant" tabindex="-1" aria-hidden="true">
           ${photo(p, 'w-full h-full object-cover')}
+          <span class="absolute left-2 top-2">${badge(p.stock)}</span>
+          ${p.available ? '' : '<span class="absolute inset-0 bg-surface/50"></span>'}
+        </a>
+        <div class="px-1 pt-3 flex-1 flex flex-col">
+          <h3 class="font-headline text-headline-sm md:text-headline-md text-primary leading-tight">
+            <a href="${productUrl(p)}" class="hover:underline underline-offset-2">${esc(p.name)}</a></h3>
+          <p class="text-body-xs text-primary/70 mt-0.5">${few ? `<b class="text-primary">Only ${p.quantity} left</b>` : p.calories ? p.calories + ' cal per piece' : esc(p.category)}</p>
+          <div class="mt-auto pt-3 flex items-center justify-between gap-2">
+            <span class="font-headline text-headline-md text-primary whitespace-nowrap">${priceText(p)}</span>
+            <span data-action class="shrink-0">${cardAction(p)}</span>
+          </div>
         </div>
-        <div>
-          ${badge(p.stock)}
-          <h3 class="font-headline text-headline-sm text-primary leading-tight">${esc(p.name)}</h3>
-          <p class="text-body-xs text-primary font-medium italic mb-2">${p.calories ? p.calories + ' cal' : '&nbsp;'}</p>
-        </div>
-        <div class="flex items-center justify-between pt-1">
-          <span class="font-title text-body-md text-primary font-semibold">${priceText(p)}</span>
-          <a href="${productUrl(p)}" class="bg-primary text-on-primary px-3 py-1 rounded-full font-headline text-body-xs active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">View</a>
-        </div>
-      </div>`;
+      </article>`;
+  }
+
+  // Add / − / + on any grid of product cards
+  function bindCardActions(grid, getList) {
+    grid.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-add],[data-card-inc],[data-card-dec]');
+      if (!b) return;
+      const id = b.dataset.add || b.dataset.cardInc || b.dataset.cardDec;
+      const p = getList().find((x) => x.id === id);
+      if (!p) return;
+      const q = inCartQty(id), max = p.maxQty || 50;
+      if (b.dataset.cardDec) { Cart.setQty(id, q - 1); return; }
+      if (q >= max) { UI.toast(`That's all the ${esc(p.name)} we have right now.`, { icon: 'info' }); return; }
+      Cart.add(id, 1);
+      if (b.dataset.add) {
+        UI.toast(`<b>${esc(p.name)}</b> added to your cart.`, { image: p.images[0], action: { label: 'View cart', onClick: UI.openCart } });
+        const card = grid.querySelector(`[data-card="${CSS.escape(id)}"] [data-action] button`);
+        if (card) card.focus();
+      }
+    });
+    // Keep the card buttons in step with the cart (drawer edits, other tabs)
+    window.addEventListener('orijin:cart', () => {
+      const list = getList();
+      grid.querySelectorAll('[data-card]').forEach((el) => {
+        const p = list.find((x) => x.id === el.dataset.card);
+        const slot = el.querySelector('[data-action]');
+        if (!p || !slot) return;
+        const had = document.activeElement && slot.contains(document.activeElement);
+        const kind = had ? (document.activeElement.dataset.cardInc ? 'inc' : document.activeElement.dataset.cardDec ? 'dec' : 'add') : '';
+        slot.innerHTML = cardAction(p);
+        if (had) { // keep keyboard focus on the control the person was using
+          const t = slot.querySelector(kind === 'dec' ? '[data-card-dec]' : kind === 'inc' ? '[data-card-inc]' : 'button') || slot.querySelector('button');
+          if (t) t.focus();
+        }
+      });
+    });
   }
 
   // ---------- pages ----------
   function initHome() {
     const grid = $('#featuredGrid');
     if (!grid) return;
+    let list = [];
+    skeletons(grid, 3);
+    bindCardActions(grid, () => list);
     loadProducts((products) => {
-      let list = products.filter((p) => p.featured);
-      if (!list.length) list = products;
+      list = products.filter((p) => p.featured);
+      if (!list.length) list = products.filter((p) => p.available);
       list = list.slice(0, 3);
-      grid.innerHTML = list.length ? list.map(homeCard).join('') : '';
-      if (!list.length) message(grid, 'New bakes coming soon!');
+      grid.innerHTML = list.map(productCard).join('');
+      if (!list.length) message(grid, 'New bakes are coming soon.');
     }, (msg) => message(grid, msg));
+
+    // Next bake day card in the hero
+    if (UI.getSettings) UI.getSettings().then((st) => {
+      const nb = UI.nextBake(st), card = $('#nextBakeCard');
+      if (!nb || !card) return;
+      $('#nextBakeDate').textContent = UI.dateLabel(nb.date, true);
+      const draw = () => {
+        const left = nb.closes - Date.now();
+        $('#nextBakeClose').textContent = left > 0 ? 'Orders close in ' + UI.countdown(left) : 'Orders for this day are closed';
+      };
+      draw(); setInterval(draw, 30000);
+      card.hidden = false;
+    });
   }
 
   function initMenu() {
-    const grid = $('#productGrid'), pills = $('#categoryPills');
+    const grid = $('#productGrid'), pills = $('#categoryPills'), search = $('#menuSearch'), count = $('#resultCount');
     if (!grid) return;
     let products = [];
     let active = new URLSearchParams(location.search).get('category') || 'All';
+    let query = '';
+    skeletons(grid, 8);
 
-    const pillClass = (on) => on
-      ? 'bg-primary text-on-primary px-4 py-1.5 rounded-full font-title text-body-xs active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary'
-      : 'border-2 border-primary text-primary px-3.5 py-1 rounded-full font-title text-body-xs bg-surface active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary';
+    const pillClass = (on) => 'shrink-0 h-10 px-4 rounded-full font-title text-body-sm border-2 border-primary transition-colors ' +
+      (on ? 'bg-primary text-on-primary' : 'bg-surface text-primary hover:bg-secondary');
 
     function draw() {
       const cats = categoriesOf(products);
@@ -137,22 +205,35 @@
           `<button type="button" data-cat="${esc(c)}" aria-pressed="${c === active}" class="${pillClass(c === active)}">${esc(c)}</button>`).join('');
       }
       let list = active === 'All' ? products : products.filter((p) => p.category === active);
+      if (query) {
+        const q = query.toLowerCase();
+        list = list.filter((p) => [p.name, p.description, p.ingredients, p.category].join(' ').toLowerCase().includes(q));
+      }
       if (filters.availableOnly) list = list.filter((p) => p.available);
       const byName = (a, b) => a.name.localeCompare(b.name);
       if (filters.sort === 'price-asc') list = list.slice().sort((a, b) => a.price - b.price || byName(a, b));
       else if (filters.sort === 'price-desc') list = list.slice().sort((a, b) => b.price - a.price || byName(a, b));
       else if (filters.sort === 'name') list = list.slice().sort(byName);
       else list = list.slice().sort((a, b) => (b.featured - a.featured) || (b.available - a.available)); // stable: keeps Sheet order
-      grid.innerHTML = list.map(menuCard).join('');
-      if (!list.length) message(grid, !products.length ? 'New bakes coming soon!'
-        : filters.availableOnly ? 'Nothing available here right now. Untick "Hide sold-out items" to see everything.'
-        : 'Nothing in this category yet.');
+      shown = list;
+      grid.innerHTML = list.map(productCard).join('');
+      if (count) count.textContent = products.length
+        ? `${list.length} ${list.length === 1 ? 'bake' : 'bakes'}${active !== 'All' ? ' in ' + active : ''}${query ? ` matching "${query}"` : ''}`
+        : '';
+      if (!list.length) {
+        const reset = '<button type="button" data-clear class="btn-pop border-2 border-primary rounded-full px-5 py-2 font-title text-body-sm bg-surface">Show everything</button>';
+        message(grid, !products.length ? 'New bakes are coming soon.'
+          : query ? `Nothing matches "${query}".`
+          : filters.availableOnly ? 'Everything here is sold out right now.'
+          : 'Nothing in this category yet.', products.length ? reset : '');
+      }
       const n = (filters.sort !== 'featured' ? 1 : 0) + (filters.availableOnly ? 1 : 0);
-      const count = $('#filtersCount');
-      if (count) { count.textContent = n; count.classList.toggle('hidden', !n); }
+      const fc = $('#filtersCount');
+      if (fc) { fc.textContent = n; fc.classList.toggle('hidden', !n); fc.classList.toggle('inline-flex', !!n); }
     }
+    let shown = [];
 
-    // ---- Filters dropdown: sort + hide sold-out (works with the category pills)
+    // ---- Filters dropdown: sort + hide sold-out (works with the category pills and search)
     const filters = { sort: 'featured', availableOnly: false };
     const fBtn = $('#filtersBtn'), fPanel = $('#filtersPanel');
     function setPanel(open) {
@@ -166,7 +247,7 @@
       fBtn.addEventListener('click', (e) => { e.stopPropagation(); setPanel(fPanel.classList.contains('hidden')); });
       fPanel.addEventListener('click', (e) => e.stopPropagation());
       document.addEventListener('click', () => setPanel(false));
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { setPanel(false); fBtn.focus(); } });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !fPanel.classList.contains('hidden')) { setPanel(false); fBtn.focus(); } });
       $('#sortSelect').addEventListener('change', (e) => { filters.sort = e.target.value; draw(); });
       $('#availableOnly').addEventListener('change', (e) => { filters.availableOnly = e.target.checked; draw(); });
       $('#filtersReset').addEventListener('click', () => {
@@ -177,6 +258,11 @@
       $('#filtersDone').addEventListener('click', () => { setPanel(false); fBtn.focus(); });
     }
 
+    if (search) {
+      let t = null;
+      search.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { query = search.value.trim(); draw(); }, 120); });
+    }
+
     if (pills) pills.addEventListener('click', (e) => {
       const b = e.target.closest('[data-cat]');
       if (!b) return;
@@ -185,23 +271,18 @@
       if (active === 'All') url.searchParams.delete('category'); else url.searchParams.set('category', active);
       history.replaceState(null, '', url);
       draw();
+      const on = pills.querySelector(`[data-cat="${CSS.escape(active)}"]`);
+      if (on) { on.focus(); on.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); }
     });
 
     grid.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-add]');
-      if (!b) return;
-      const prod = products.find((x) => x.id === b.dataset.add);
-      const inCart = (Cart.get().find((i) => i.id === b.dataset.add) || {}).qty || 0;
-      if (prod && inCart >= (prod.maxQty || 50)) {
-        b.textContent = 'Max in cart';
-        setTimeout(() => { b.textContent = 'Add to cart'; }, 1500);
-        return;
-      }
-      Cart.add(b.dataset.add, 1);
-      updateCartCount();
-      b.textContent = 'Added ✓';
-      setTimeout(() => { b.textContent = 'Add to cart'; }, 1200);
+      if (!e.target.closest('[data-clear]')) return;
+      active = 'All'; query = ''; if (search) search.value = '';
+      filters.availableOnly = false; $('#availableOnly').checked = false;
+      history.replaceState(null, '', location.pathname);
+      draw();
     });
+    bindCardActions(grid, () => shown);
 
     loadProducts((list) => { products = list; draw(); }, (msg) => message(grid, msg));
   }
@@ -211,92 +292,175 @@
     if (!root) return;
     const id = new URLSearchParams(location.search).get('id');
     let qty = 1;
+    root.innerHTML = `
+      <div class="grid md:grid-cols-2 gap-8" aria-hidden="true">
+        <div class="skel aspect-square rounded-3xl"></div>
+        <div><div class="skel h-6 w-24"></div><div class="skel h-12 w-3/4 mt-4"></div><div class="skel h-6 w-32 mt-4"></div><div class="skel h-24 mt-6"></div></div>
+      </div>`;
 
     loadProducts((products) => {
       const p = products.find((x) => x.id === id) || (!id && products[0]);
       if (!p) {
-        root.innerHTML = `<p class="text-body-md text-primary text-center py-10">This product is not available.<br>
-          <a href="menu.html" class="font-bold underline">Back to the catalog</a></p>`;
+        message(root, 'This product isn\'t on the menu anymore.',
+          '<a href="menu.html" class="btn-solid bg-primary text-on-primary rounded-full px-6 py-3 font-title">Back to the menu</a>');
         return;
       }
       document.title = p.name + ' – ORIJIN';
-      const tabs = p.images.length > 1 ? `
-        <div class="grid grid-cols-3 gap-2" id="photoTabs">
-          ${p.images.map((src, i) => `<button type="button" data-photo="${i}" class="py-2.5 rounded-2xl font-title text-body-xs text-primary text-center focus-visible:ring-2 focus-visible:ring-primary ${i === 0 ? 'border-2 border-primary bg-secondary/80 shadow-sm' : 'bg-secondary/40 border border-primary/20 hover:bg-secondary/60'}">Photo ${i + 1}</button>`).join('')}
+      const thumbs = p.images.length > 1 ? `
+        <div class="mt-3 flex gap-2" id="photoTabs" role="group" aria-label="Photos">
+          ${p.images.map((src, i) => `<button type="button" data-photo="${i}" aria-pressed="${i === 0}" aria-label="Photo ${i + 1}"
+            class="w-20 h-20 rounded-2xl overflow-hidden border-2 ${i === 0 ? 'border-primary' : 'border-primary/25'} bg-surface-variant">
+            <img src="${esc(src)}" alt="" class="fade w-full h-full object-cover"></button>`).join('')}
         </div>` : '';
       const nut = (val, label, unit) =>
-        `<div><span class="font-headline text-headline-md text-primary block leading-tight">${esc(val)}${unit}</span><span class="text-body-xs text-primary font-body">${label}</span></div>`;
+        `<div class="py-1"><span class="font-headline text-headline-lg text-primary block leading-none">${esc(val || 0)}${unit}</span><span class="text-body-xs text-primary/75">${label}</span></div>`;
+      const few = p.available && p.quantity !== null && p.quantity !== undefined && p.quantity <= 5;
+      const ingredients = String(p.ingredients || '').split(',').map((x) => x.trim()).filter(Boolean);
 
       root.innerHTML = `
-        <nav class="text-body-xs text-primary font-body flex items-center gap-1.5">
-          <a href="menu.html" class="hover:underline focus-visible:ring-2 focus-visible:ring-primary rounded">Catalog</a>
-          <span class="text-primary font-bold">/</span>
-          <a href="menu.html?category=${encodeURIComponent(p.category)}" class="hover:underline focus-visible:ring-2 focus-visible:ring-primary rounded">${esc(p.category)}</a>
-          <span class="text-primary font-bold">/</span>
-          <span class="font-title text-primary">${esc(p.name)}</span>
+        <nav class="text-body-sm text-primary/80 flex flex-wrap items-center gap-1.5" aria-label="Breadcrumb">
+          <a href="menu.html" class="underline-offset-2 hover:underline">Menu</a>
+          <span aria-hidden="true">/</span>
+          <a href="menu.html?category=${encodeURIComponent(p.category)}" class="underline-offset-2 hover:underline">${esc(p.category)}</a>
+          <span aria-hidden="true">/</span>
+          <span class="font-title text-primary" aria-current="page">${esc(p.name)}</span>
         </nav>
 
-        <div class="border-2 border-primary rounded-3xl overflow-hidden bg-surface-variant relative shadow-sm">
-          ${p.images.length
-            ? `<img id="mainPhoto" src="${esc(p.images[0])}" alt="${esc(p.name)}" class="w-full h-72 object-cover">`
-            : `<div class="h-72 flex items-center justify-center font-headline text-headline-md text-primary/40">ORIJIN</div>`}
-        </div>
-        ${tabs}
+        <div class="mt-5 grid md:grid-cols-2 gap-8 lg:gap-14 items-start">
+          <div class="md:sticky md:top-24">
+            <div class="relative rounded-3xl border-[3px] border-primary bg-surface-variant overflow-hidden shadow-pop-lg aspect-square">
+              ${p.images.length
+                ? `<img id="mainPhoto" src="${esc(p.images[0])}" alt="${esc(p.name)}" class="fade w-full h-full object-cover">`
+                : '<div class="w-full h-full halftone opacity-20"></div>'}
+              <span class="absolute left-3 top-3">${badge(p.stock, 'lg')}</span>
+            </div>
+            ${thumbs}
+          </div>
 
-        <div class="flex flex-col gap-3 pt-2">
           <div>
-            ${badge(p.stock, 'lg')}
-            <h1 class="font-headline text-display-lg-mobile text-primary leading-tight">${esc(p.name)}</h1>
-            <p class="font-title text-title-lg text-primary mt-1 font-semibold">${priceText(p)}</p>
-            ${p.available && p.quantity !== null && p.stock === 'Low stock' ? `<p class="text-body-xs text-primary font-bold mt-0.5">Only ${p.quantity} left</p>` : ''}
-          </div>
-          ${p.description ? `<p class="text-body-xs text-primary italic leading-relaxed">${esc(p.description)}</p>` : ''}
-          ${p.ingredients ? `<p class="text-body-xs text-primary italic leading-relaxed"><span class="font-bold not-italic">Ingredients:</span> ${esc(p.ingredients)}</p>` : ''}
+            <h1 class="font-display text-display-lg md:text-[58px] md:leading-[58px] text-primary">${esc(p.name)}</h1>
+            <div class="mt-3 flex items-center gap-3 flex-wrap">
+              <span class="font-headline text-display-md text-primary">${priceText(p)}</span>
+              ${few ? `<span class="rounded-full bg-secondary border-2 border-primary px-3 py-1 font-title text-body-xs">Only ${p.quantity} left</span>` : ''}
+            </div>
+            ${p.description ? `<p class="mt-4 text-body-lg text-primary/90 max-w-prose">${esc(p.description)}</p>` : ''}
 
-          <div class="border-2 border-primary rounded-3xl p-4 bg-surface mt-1">
-            <h2 class="font-headline text-headline-sm text-primary mb-3">Nutritional Value</h2>
-            <div class="grid grid-cols-4 text-center divide-x divide-primary/10">
-              ${nut(p.calories, 'calories', '')}${nut(p.protein, 'Protein', 'g')}${nut(p.carbs, 'Carbs', 'g')}${nut(p.fat, 'Fat', 'g')}
+            <div id="buyRow" class="mt-6 flex items-center gap-3">
+              <div class="h-14 flex items-center border-2 border-primary rounded-full bg-surface" role="group" aria-label="Quantity">
+                <button type="button" id="qtyMinus" class="w-12 h-full font-headline text-headline-lg text-primary disabled:opacity-30" aria-label="Decrease quantity">−</button>
+                <span id="qtyValue" class="w-8 text-center font-headline text-headline-md text-primary" aria-live="polite">${qty}</span>
+                <button type="button" id="qtyPlus" class="w-12 h-full font-headline text-headline-lg text-primary disabled:opacity-30" aria-label="Increase quantity">+</button>
+              </div>
+              ${p.available
+                ? `<button type="button" id="addToCart" class="btn-solid flex-1 h-14 rounded-full bg-primary text-on-primary font-headline text-headline-md inline-flex items-center justify-center gap-2 disabled:opacity-60">
+                     <span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span><span id="addLabel">Add to cart</span></button>`
+                : `<button type="button" disabled class="flex-1 h-14 rounded-full border-2 border-primary/40 text-primary/50 font-headline text-headline-md cursor-not-allowed">${p.stock === 'Sold out' ? 'Sold out' : 'Unavailable'}</button>`}
+            </div>
+            <p id="inCartNote" class="mt-2 text-body-sm text-primary/80"></p>
+
+            ${ingredients.length ? `
+              <h2 class="mt-8 font-headline text-headline-md text-primary">Ingredients</h2>
+              <ul class="mt-3 flex flex-wrap gap-2">${ingredients.map((x) => `<li class="rounded-full bg-tint px-3 py-1 text-body-sm">${esc(x)}</li>`).join('')}</ul>` : ''}
+
+            <h2 class="mt-8 font-headline text-headline-md text-primary">Nutrition per piece</h2>
+            <div class="mt-3 grid grid-cols-4 text-center rounded-2xl border-2 border-primary divide-x-2 divide-primary/10 bg-surface">
+              ${nut(p.calories, 'calories', '')}${nut(p.protein, 'protein', 'g')}${nut(p.carbs, 'carbs', 'g')}${nut(p.fat, 'fat', 'g')}
+            </div>
+
+            <div class="mt-8 flex flex-wrap gap-3">
+              <button type="button" id="shareBtn" class="btn-pop h-11 px-5 rounded-full border-2 border-primary bg-surface font-title text-body-sm inline-flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">ios_share</span>Share</button>
+              <a href="https://www.facebook.com/the.orijinbakes" target="_blank" rel="noopener noreferrer" class="btn-pop h-11 px-5 rounded-full border-2 border-primary bg-surface font-title text-body-sm inline-flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chat</span>Ask about this bake</a>
             </div>
           </div>
+        </div>
 
-          <div class="flex items-center gap-3 pt-2">
-            <div class="flex items-center justify-between border-2 border-primary rounded-full px-4 py-2 w-32 bg-surface">
-              <button type="button" id="qtyMinus" class="font-headline text-headline-sm text-primary leading-none active:scale-90 focus-visible:ring-2 focus-visible:ring-primary rounded-full" aria-label="Decrease quantity">-</button>
-              <span id="qtyValue" class="font-headline text-title-md text-primary">${qty}</span>
-              <button type="button" id="qtyPlus" class="font-headline text-headline-sm text-primary leading-none active:scale-90 focus-visible:ring-2 focus-visible:ring-primary rounded-full" aria-label="Increase quantity">+</button>
-            </div>
-            ${p.available
-              ? `<button type="button" id="addToCart" class="flex-1 bg-primary text-on-primary py-3 rounded-full font-headline text-title-md text-center shadow-md active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">Add to cart</button>`
-              : `<button type="button" disabled class="flex-1 border-2 border-primary/40 text-primary/50 py-3 rounded-full font-headline text-title-md text-center cursor-not-allowed">${p.stock === 'Sold out' ? 'Sold out' : 'Unavailable'}</button>`}
-          </div>
-        </div>`;
+        ${p.available ? `
+        <div id="stickyBuy" class="md:hidden fixed inset-x-0 bottom-0 z-30 translate-y-full transition-transform duration-300 bg-surface/95 backdrop-blur border-t-2 border-primary px-4 py-3 flex items-center gap-3">
+          <div class="flex-1 min-w-0"><p class="font-headline text-headline-sm text-primary truncate">${esc(p.name)}</p><p class="text-body-sm text-primary/80">${priceText(p)}</p></div>
+          <button type="button" id="stickyAdd" class="btn-solid h-12 px-6 rounded-full bg-primary text-on-primary font-headline text-headline-sm">Add to cart</button>
+        </div>` : ''}`;
 
       // Can't add more than what's left, counting what's already in the cart
-      const inCart = (Cart.get().find((i) => i.id === p.id) || {}).qty || 0;
-      const room = Math.max(0, (p.maxQty || 50) - inCart);
-      const setQty = (n) => { qty = Math.max(1, Math.min(Math.max(1, room), n)); $('#qtyValue').textContent = qty; };
-      if (p.available && room === 0 && $('#addToCart')) {
-        $('#addToCart').disabled = true;
-        $('#addToCart').textContent = 'All available are in your cart';
-      }
+      const max = p.maxQty || 50;
+      const room = () => Math.max(0, max - inCartQty(p.id));
+      const setQty = (n) => {
+        qty = Math.max(1, Math.min(Math.max(1, room()), n));
+        $('#qtyValue').innerHTML = `<span class="${reduced ? '' : 'tick'}">${qty}</span>`;
+        $('#qtyMinus').disabled = qty <= 1;
+        $('#qtyPlus').disabled = qty >= room();
+      };
+      const syncCart = () => {
+        const inCart = inCartQty(p.id), add = $('#addToCart');
+        $('#inCartNote').innerHTML = inCart ? `${inCart} in your cart. <button type="button" class="underline underline-offset-2" id="openCartLink">View cart</button>` : '';
+        const l = $('#openCartLink'); if (l) l.onclick = UI.openCart;
+        if (add && p.available) {
+          const full = room() === 0;
+          add.disabled = full;
+          $('#addLabel').textContent = full ? 'All we have is in your cart' : inCart ? 'Add more' : 'Add to cart';
+          const s = $('#stickyAdd'); if (s) { s.disabled = full; s.textContent = full ? 'In your cart' : 'Add to cart'; }
+        }
+        setQty(qty);
+      };
       $('#qtyMinus').onclick = () => setQty(qty - 1);
       $('#qtyPlus').onclick = () => setQty(qty + 1);
+      const doAdd = () => {
+        const n = Math.min(qty, room());
+        if (!n) return;
+        Cart.add(p.id, n);
+        UI.toast(`<b>${n} × ${esc(p.name)}</b> added to your cart.`, { image: p.images[0], action: { label: 'View cart', onClick: UI.openCart } });
+        qty = 1;
+      };
       const add = $('#addToCart');
-      if (add) add.onclick = () => { Cart.add(p.id, qty); location.href = 'checkout.html'; };
+      if (add) add.onclick = doAdd;
+      const sAdd = $('#stickyAdd');
+      if (sAdd) sAdd.onclick = doAdd;
+      if (window.__orijinSync) window.removeEventListener('orijin:cart', window.__orijinSync);
+      window.__orijinSync = syncCart;
+      window.addEventListener('orijin:cart', syncCart);
+      syncCart();
+
+      // Sticky add bar on phones once the main button scrolls away
+      const bar = $('#stickyBuy');
+      if (bar && 'IntersectionObserver' in window) {
+        new IntersectionObserver(([en]) => bar.classList.toggle('translate-y-full', en.isIntersecting || en.boundingClientRect.top > 0))
+          .observe($('#buyRow'));
+      }
+
+      $('#shareBtn').onclick = async () => {
+        const data = { title: p.name + ' – ORIJIN', text: `${p.name} from ORIJIN`, url: location.href };
+        if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
+        else UI.copyText(location.href, 'Link copied');
+      };
 
       const tabsEl = $('#photoTabs');
       if (tabsEl) tabsEl.onclick = (e) => {
         const b = e.target.closest('[data-photo]');
         if (!b) return;
-        $('#mainPhoto').src = p.images[Number(b.dataset.photo)];
+        const img = $('#mainPhoto');
+        img.classList.remove('is-loaded');
+        img.src = p.images[Number(b.dataset.photo)];
         tabsEl.querySelectorAll('[data-photo]').forEach((x) => {
           const on = x === b;
-          x.className = 'py-2.5 rounded-2xl font-title text-body-xs text-primary text-center focus-visible:ring-2 focus-visible:ring-primary ' +
-            (on ? 'border-2 border-primary bg-secondary/80 shadow-sm' : 'bg-secondary/40 border border-primary/20 hover:bg-secondary/60');
+          x.setAttribute('aria-pressed', String(on));
+          x.classList.toggle('border-primary', on);
+          x.classList.toggle('border-primary/25', !on);
         });
       };
-    }, (msg) => { root.innerHTML = `<p class="text-body-md text-primary text-center py-10">${esc(msg)}</p>`; });
+
+      // You might also like: same category first, then other bakes that are available
+      const wrap = $('#relatedWrap'), rel = $('#relatedGrid');
+      if (wrap && rel) {
+        const others = products.filter((x) => x.id !== p.id && x.available);
+        const list = others.filter((x) => x.category === p.category).concat(others.filter((x) => x.category !== p.category)).slice(0, 4);
+        if (list.length) {
+          rel.innerHTML = list.map(productCard).join('');
+          wrap.hidden = false;
+          if (!rel.dataset.bound) { rel.dataset.bound = '1'; bindCardActions(rel, () => products); }
+        }
+      }
+    }, (msg) => message(root, msg));
   }
 
   // ---------- checkout: order summary + delivery/pick-up ----------
@@ -305,6 +469,7 @@
 
   // Settings (delivery fee, payment instructions). Cached for this tab; a new tab gets fresh values.
   async function loadSettings() {
+    if (window.OrijinUI && OrijinUI.getSettings) return OrijinUI.getSettings();
     try {
       // Short-lived copy: dates close at the cut-off, and Jin may change Settings
       const c = JSON.parse(sessionStorage.getItem(SETTINGS_KEY) || 'null');
@@ -362,7 +527,11 @@
     }
   }
 
+  const FIELD_INPUT = { name: 'nameInput', mobile: 'mobileInput', email: 'emailInput', address: 'addressInput',
+    date: 'dateInput', payment: 'payRef', consent: 'consentInput' };
   function showFieldError(field, msg) {
+    const input = document.getElementById(FIELD_INPUT[field] || '');
+    if (input) { if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); }
     const el = document.querySelector(`[data-error-for="${field}"]`);
     if (!el) return;
     el.textContent = msg || '';
@@ -379,21 +548,30 @@
     let mode = 'Delivery';
     try { mode = sessionStorage.getItem(MODE_KEY) === 'Pickup' ? 'Pickup' : 'Delivery'; } catch (e) {}
 
-    const ON = 'bg-primary text-on-primary py-2 px-3 rounded-full font-headline text-body-md flex items-center justify-center gap-2 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary';
-    const OFF = 'border-2 border-primary text-primary py-2 px-3 rounded-full font-headline text-body-md flex items-center justify-center gap-2 bg-surface active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary';
-    const DOT_ON = '<span class="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span></span>';
-    const DOT_OFF = '<span class="w-3.5 h-3.5 rounded-full border-2 border-primary"></span>';
+    const BASE = 'h-16 rounded-2xl border-2 border-primary px-4 flex items-center gap-3 text-left transition-colors ';
+    const ON = BASE + 'bg-primary text-on-primary shadow-pop';
+    const OFF = BASE + 'bg-surface text-primary hover:bg-secondary/60';
+    const ICON = { Delivery: 'local_shipping', Pickup: 'storefront' };
 
     function drawMode() {
       modeButtons.forEach((b) => {
         const on = b.dataset.mode === mode;
         b.className = on ? ON : OFF;
         b.setAttribute('aria-pressed', String(on));
-        b.innerHTML = (on ? DOT_ON : DOT_OFF) + `<span>${b.dataset.mode === 'Pickup' ? 'Pick-up' : 'Delivery'}</span>`;
+        const pick = b.dataset.mode === 'Pickup';
+        b.innerHTML = `<span class="material-symbols-outlined ${on ? 'text-secondary icon-fill' : ''}" aria-hidden="true">${ICON[b.dataset.mode]}</span>
+          <span><span class="block font-headline text-headline-sm">${pick ? 'Pick-up' : 'Delivery'}</span>
+          <span class="block text-body-xs ${on ? 'text-on-primary/85' : 'text-primary/70'}">${pick ? 'Free' : deliveryFee ? '+ ' + peso(deliveryFee) : 'Courier fee'}</span></span>`;
       });
       if (addressField) addressField.hidden = mode !== 'Delivery';
       const dl = $('#dateLabel');
       if (dl) dl.textContent = mode === 'Delivery' ? 'Delivery date' : 'Pick-up date';
+      const mn = $('#modeNote');
+      if (mn) mn.textContent = mode === 'Delivery'
+        ? 'We book a courier to your address on the day you choose. Prefer not to pay the fee? Switch to pick-up.'
+        : 'No delivery fee. Jin will message you with the pick-up spot and time.';
+      const fl = $('#feeLabel');
+      if (fl) fl.textContent = mode === 'Delivery' ? 'Delivery fee' : 'Pick-up';
     }
 
     function drawSummary() {
@@ -404,30 +582,30 @@
       if (cart.length !== Cart.get().length) Cart.save(cart);
 
       if (!cart.length) {
-        list.innerHTML = `<p class="text-body-md text-white/90 italic">Your cart is empty. <a href="menu.html" class="underline font-bold text-secondary">Browse the menu</a></p>`;
+        list.innerHTML = `<div class="rounded-2xl bg-on-primary/10 p-4 text-body-sm">Your cart is empty. <a href="menu.html" class="underline font-bold text-secondary">Browse the menu</a></div>`;
       } else {
         list.innerHTML = cart.map((i) => {
           const p = byId[i.id];
           const img = p.images.length
-            ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}" class="w-14 h-14 rounded-2xl object-cover border border-white/20">`
-            : `<div class="w-14 h-14 rounded-2xl border border-white/20"></div>`;
+            ? `<img src="${esc(p.images[0])}" alt="" class="w-16 h-16 rounded-2xl object-cover border-2 border-secondary">`
+            : `<div class="w-16 h-16 rounded-2xl border-2 border-secondary"></div>`;
           return `
-            <div class="flex items-center justify-between gap-3" data-line="${esc(p.id)}">
-              <div class="flex items-center gap-3">
-                ${img}
-                <div>
-                  <h3 class="font-headline text-title-md text-white leading-tight">${esc(p.name)}</h3>
-                  <span class="text-body-xs text-secondary font-body">${peso(p.price)} each</span>
-                  <div class="flex items-center gap-2 mt-1">
-                    <button type="button" data-dec="${esc(p.id)}" aria-label="Fewer ${esc(p.name)}" class="w-6 h-6 rounded-full border border-white text-white leading-none focus-visible:ring-2 focus-visible:ring-secondary">-</button>
-                    <span class="text-body-xs text-white font-bold min-w-[1.5rem] text-center" data-qty="${esc(p.id)}">${i.qty}</span>
-                    <button type="button" data-inc="${esc(p.id)}" aria-label="More ${esc(p.name)}" ${i.qty >= (p.maxQty || 50) ? 'disabled' : ''} class="w-6 h-6 rounded-full border border-white text-white leading-none disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-secondary">+</button>
-                    <button type="button" data-remove="${esc(p.id)}" class="text-body-xs text-secondary underline ml-1 focus-visible:ring-2 focus-visible:ring-secondary rounded">Remove</button>
+            <div class="flex items-center gap-3" data-line="${esc(p.id)}">
+              ${img}
+              <div class="flex-1 min-w-0">
+                <h3 class="font-headline text-headline-sm leading-tight truncate">${esc(p.name)}</h3>
+                <span class="text-body-xs text-on-primary/80">${peso(p.price)} each</span>
+                <div class="flex items-center gap-2 mt-1.5">
+                  <div class="flex items-center h-8 rounded-full border-2 border-on-primary/60">
+                    <button type="button" data-dec="${esc(p.id)}" aria-label="One less ${esc(p.name)}" class="w-8 h-full font-headline text-headline-sm">−</button>
+                    <span class="w-6 text-center text-body-sm font-bold" data-qty="${esc(p.id)}">${i.qty}</span>
+                    <button type="button" data-inc="${esc(p.id)}" aria-label="One more ${esc(p.name)}" ${i.qty >= (p.maxQty || 50) ? 'disabled' : ''} class="w-8 h-full font-headline text-headline-sm disabled:opacity-30">+</button>
                   </div>
-                  ${!p.available ? '<span class="text-body-xs text-secondary font-bold">Sold out: please remove</span>' : ''}
+                  <button type="button" data-remove="${esc(p.id)}" class="text-body-xs text-secondary underline underline-offset-2">Remove</button>
                 </div>
+                ${!p.available ? '<span class="block mt-1 text-body-xs text-secondary font-bold">Sold out. Please remove it.</span>' : ''}
               </div>
-              <span class="font-title text-title-md text-white font-semibold">${peso(p.price * i.qty)}</span>
+              <span class="font-title text-body-md font-semibold">${peso(p.price * i.qty)}</span>
             </div>`;
         }).join('');
       }
@@ -437,6 +615,8 @@
       $('#summarySubtotal').textContent = peso(subtotal);
       $('#summaryFee').textContent = peso(fee);
       $('#summaryTotal').textContent = peso(subtotal + fee);
+      const ct = $('#copyTotal');
+      if (ct) { ct.dataset.copy = String(subtotal + fee); ct.hidden = !cart.length; }
     }
 
     // Edit or remove items right in the summary (never above what's available)
@@ -465,6 +645,12 @@
       deliveryFee = Number(st.deliveryFee) || 0;
       const info = $('#paymentInfo');
       if (info) info.textContent = st.paymentInstructions || 'Payment instructions will be sent to your email.';
+      const pc = $('#payCopy'), num = window.OrijinUI ? OrijinUI.payNumber(st.paymentInstructions) : '';
+      if (pc) pc.innerHTML = (num ? `<button type="button" data-copy="${esc(num)}" data-copy-label="GCash number copied" class="btn-pop h-10 px-4 rounded-full border-2 border-primary bg-surface font-title text-body-sm inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>Copy GCash number</button>` : '') +
+        `<button type="button" id="copyTotal" data-copy="0" data-copy-label="Amount copied" hidden class="btn-pop h-10 px-4 rounded-full border-2 border-primary bg-surface font-title text-body-sm inline-flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>Copy amount</button>`;
+      drawMode();
       const sel = $('#dateInput');
       if (sel) {
         const dates = st.fulfillmentDates || [];
@@ -486,6 +672,7 @@
     if (payFile) payFile.addEventListener('change', () => {
       showFieldError('payment', '');
       const prev = $('#payPreview'), f = payFile.files && payFile.files[0];
+      const fn = $('#payFileName'); if (fn) fn.textContent = f ? f.name : 'Choose a photo';
       if (prev) { prev.hidden = !f; if (f) prev.src = URL.createObjectURL(f); }
     });
     Object.keys(fields).forEach((k) => fields[k] && fields[k].addEventListener(k === 'consent' || k === 'date' ? 'change' : 'input', () => showFieldError(k, '')));
@@ -547,7 +734,7 @@
         }
         const res = await OrijinAPI.placeOrder({
           name: v.name, mobile: v.mobile, email: v.email, mode: mode,
-          address: mode === 'Delivery' ? v.address : '', notes: '',
+          address: mode === 'Delivery' ? v.address : '', notes: ($('#notesInput') ? $('#notesInput').value.trim() : ''),
           fulfillmentDate: v.date, payment: payment
         }, Cart.get());
         if (!res.ok) { showFormError(res.error || 'Something went wrong. Please try again.'); return; } // cart is kept
@@ -561,8 +748,9 @@
         btn.textContent = label;
       }
     });
+    window.addEventListener('orijin:cart', () => { if (products.length) drawSummary(); });
     loadProducts((p) => { products = p; drawSummary(); },
-      (msg) => { list.innerHTML = `<p class="text-body-md text-white/90 italic">${esc(msg)}</p>`; });
+      (msg) => { list.innerHTML = `<p class="text-body-sm">${esc(msg)}</p>`; });
   }
 
   // ---------- confirmation page ----------
@@ -577,17 +765,20 @@
     let o = null;
     try { o = JSON.parse(sessionStorage.getItem(LAST_ORDER_KEY) || 'null'); } catch (e) {}
     if (!o) {
-      box.innerHTML = '<p class="text-body-xs text-primary">No recent order found on this device. <a href="tracking.html" class="font-bold underline">Track an order</a></p>';
-      $('#confOrderId').textContent = 'Order';
+      box.innerHTML = '<p class="text-body-sm text-primary">No recent order on this device. <a href="tracking.html" class="font-bold underline">Track an order</a></p>';
+      $('#confOrderId').textContent = 'No recent order';
+      const pc = $('#confPaymentCard'); if (pc) pc.hidden = true;
       return;
     }
-    $('#confOrderId').textContent = 'Order #' + o.orderId;
-    $('#confStatus').innerHTML = 'Status: <b>' + esc(o.status) + '</b>' +
-      (o.fulfillmentDate ? ' · ' + (o.mode === 'Delivery' ? 'Delivery' : 'Pick-up') + ' on <b>' + esc(dateLabel(o.fulfillmentDate)) + '</b>' : '');
+    $('#confOrderId').textContent = 'Order ' + o.orderId;
+    const cc = $('#confCopy');
+    if (cc) { cc.hidden = false; cc.onclick = () => OrijinUI.copyText(o.orderId, 'Order number copied'); }
+    $('#confStatus').innerHTML = (o.fulfillmentDate ? (o.mode === 'Delivery' ? 'Delivery' : 'Pick-up') + ' on <b>' + esc(dateLabel(o.fulfillmentDate)) + '</b>. ' : '') +
+      'Status: <b>' + esc(o.status) + '</b>';
     box.innerHTML = o.items.map((l) => `
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          ${l.image ? `<img src="${esc(l.image)}" alt="${esc(l.name)}" class="w-12 h-12 rounded-xl object-cover border border-primary/20">` : '<div class="w-12 h-12 rounded-xl border border-primary/20"></div>'}
+          ${l.image ? `<img src="${esc(l.image)}" alt="" class="w-14 h-14 rounded-2xl object-cover border-2 border-primary">` : '<div class="w-14 h-14 rounded-2xl border-2 border-primary/30"></div>'}
           <div>
             <h3 class="font-headline text-title-md text-primary leading-tight">${esc(l.name)}</h3>
             <span class="text-body-xs text-primary font-body">Qty ${l.qty} × ${peso(l.price)}</span>
@@ -600,10 +791,16 @@
     $('#confTotal').textContent = peso(o.total);
     const delivery = o.mode === 'Delivery';
     $('#confDetailsTitle').textContent = delivery ? 'Delivery Details' : 'Pick-up Details';
-    const row = (k, v) => `<span class="font-title font-bold">${k}</span><span>${esc(v)}</span>`;
+    const row = (k, v) => `<span class="font-title">${k}</span><span class="text-primary/90">${esc(v)}</span>`;
     $('#confDetails').innerHTML = row('Name', o.name) + row(delivery ? 'Address' : 'Mode', delivery ? o.address : 'Pick-up') +
       row('Phone', o.mobile) + row('Email', o.email);
     loadSettings().then((st) => {
+      const h = $('#confPaymentCard h2');
+      if (h && o.paymentSubmitted) h.textContent = 'Payment received';
+      const num = window.OrijinUI ? OrijinUI.payNumber(st.paymentInstructions) : '';
+      const pc = $('#confPayCopy');
+      if (pc && !o.paymentSubmitted) pc.innerHTML = (num ? `<button type="button" data-copy="${esc(num)}" data-copy-label="GCash number copied" class="btn-pop h-10 px-4 rounded-full border-2 border-primary bg-surface font-title text-body-sm inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>Copy GCash number</button>` : '') +
+        `<button type="button" data-copy="${esc(o.total)}" data-copy-label="Amount copied" class="btn-pop h-10 px-4 rounded-full border-2 border-primary bg-surface font-title text-body-sm inline-flex items-center gap-1.5"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>Copy amount (${peso(o.total)})</button>`;
       $('#confPayment').textContent = o.paymentSubmitted
         ? 'We received your payment screenshot. Jin will check it and start baking.'
         : (o.paymentError || st.paymentInstructions || 'Payment instructions were sent to your email.') +
@@ -628,6 +825,7 @@
     if (!form) return;
     const idIn = $('#trkIdInput'), emIn = $('#trkEmailInput'), err = $('#trkError'), result = $('#trkResult');
     const showErr = (m) => { err.textContent = m || ''; err.classList.toggle('hidden', !m); };
+    idIn.addEventListener('input', () => { idIn.value = idIn.value.toUpperCase(); });
 
     async function lookup(orderId, email) {
       showErr('');
@@ -645,36 +843,55 @@
     }
 
     function render(o) {
-      $('#trkOrderId').textContent = 'Order #' + o.orderId;
+      $('#trkOrderId').textContent = 'Order ' + o.orderId;
+      const sp = $('#trkStatus');
+      if (sp) { sp.textContent = o.status; sp.className = 'rounded-full px-3 py-1 font-title text-body-xs ' + (o.cancelled ? 'bg-danger text-white' : 'bg-primary text-on-primary'); }
       $('#trkCancelled').hidden = !o.cancelled;
       const dEl = $('#trkDate');
       if (dEl) dEl.innerHTML = o.fulfillmentDate ? (o.mode === 'Delivery' ? 'Delivery' : 'Pick-up') + ' on <b>' + esc(dateLabel(o.fulfillmentDate)) + '</b>' : '';
       drawPayBox(o);
       $('#trkItems').innerHTML = o.items.map((l) => `
         <div class="flex items-center gap-3">
-          ${l.image ? `<img src="${esc(l.image)}" alt="${esc(l.name)}" class="w-14 h-14 rounded-2xl object-cover border border-primary/20">` : '<div class="w-14 h-14 rounded-2xl border border-primary/20"></div>'}
-          <div>
-            <h2 class="font-headline text-title-md text-primary leading-tight">${esc(l.name)}</h2>
-            <span class="text-body-xs text-primary font-body">Qty ${l.qty}</span>
+          ${l.image ? `<img src="${esc(l.image)}" alt="" class="w-14 h-14 rounded-2xl object-cover border-2 border-primary">` : '<div class="w-14 h-14 rounded-2xl border-2 border-primary/30"></div>'}
+          <div class="flex-1">
+            <p class="font-headline text-headline-sm text-primary leading-tight">${esc(l.name)}</p>
+            <span class="text-body-xs text-primary/75">Qty ${l.qty}</span>
           </div>
-        </div>`).join('');
-      $('#trkSteps').innerHTML = o.steps.map((st, i) => {
-        const line = i < o.steps.length - 1
-          ? `<div class="absolute left-[27px] top-14 h-6 ${o.steps[i + 1].done ? 'w-0.5 bg-primary' : 'border-l-2 border-dashed border-primary'}"></div>` : '';
-        const circle = st.done
-          ? 'w-14 h-14 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-sm shrink-0'
-          : 'w-14 h-14 rounded-full border-2 border-primary bg-surface text-primary flex items-center justify-center shrink-0';
-        const when = st.done && st.at ? fmtTime(st.at) : (st.done ? 'Done' : 'Not yet');
-        return `
-          <div class="flex items-center gap-4 relative z-10" data-step="${esc(st.key)}" data-done="${st.done}">
-            ${line}
-            <div class="${circle}"><span class="material-symbols-outlined text-headline-md">${STEP_ICON[st.key] || 'check'}</span></div>
-            <div>
-              <h3 class="font-headline text-headline-sm text-primary leading-tight">${esc(st.label)}</h3>
-              <p class="text-body-xs text-primary font-body mt-0.5">${esc(when)}</p>
-            </div>
-          </div>`;
-      }).join('');
+        </div>`).join('') + `<div class="pt-3 border-t-2 border-dashed border-primary/20 flex justify-between font-title text-body-md text-primary"><span>Total</span><span>${peso(o.total)}</span></div>`;
+
+      // Progress: vertical on phones, horizontal from md up. The fill grows to the last finished step.
+      const doneCount = o.steps.filter((st) => st.done).length;
+      const pct = o.cancelled || doneCount <= 1 ? 0 : ((doneCount - 1) / (o.steps.length - 1)) * 100;
+      $('#trkSteps').className = 'relative grid gap-6 md:gap-0 md:grid-cols-4';
+      $('#trkSteps').innerHTML = `
+        <span class="absolute left-[27px] top-7 bottom-7 w-1 rounded-full bg-primary/15 md:left-[12.5%] md:right-[12.5%] md:top-[26px] md:bottom-auto md:w-auto md:h-1" aria-hidden="true"></span>
+        <span id="trkFill" class="track-fill absolute left-[27px] top-7 w-1 rounded-full bg-primary md:left-[12.5%] md:top-[26px] md:h-1" style="height:0;width:4px" aria-hidden="true"></span>` +
+        o.steps.map((st, i) => {
+          const current = !o.cancelled && st.done && (i === o.steps.length - 1 || !o.steps[i + 1].done);
+          const circle = st.done
+            ? 'bg-primary text-secondary border-primary' + (current ? ' ring-4 ring-secondary' : '')
+            : 'bg-surface text-primary/50 border-primary/30';
+          const when = st.done && st.at ? fmtTime(st.at) : (st.done ? 'Done' : 'Not yet');
+          return `
+            <li class="relative flex md:flex-col items-center md:text-center gap-4 md:gap-3" ${current ? 'aria-current="step"' : ''}>
+              <span class="relative z-10 w-14 h-14 shrink-0 rounded-full border-[3px] flex items-center justify-center ${circle}">
+                <span class="material-symbols-outlined text-[26px] ${st.done ? 'icon-fill' : ''}" aria-hidden="true">${STEP_ICON[st.key] || 'check'}</span>
+              </span>
+              <span>
+                <span class="block font-headline text-headline-sm ${st.done ? 'text-primary' : 'text-primary/50'} leading-tight">${esc(st.label)}</span>
+                <span class="block text-body-xs ${st.done ? 'text-primary/80' : 'text-primary/45'} mt-0.5">${esc(when)}</span>
+                ${current ? '<span class="sr-only">(current step)</span>' : ''}
+              </span>
+            </li>`;
+        }).join('');
+      const fill = () => {
+        const f = $('#trkFill'); if (!f) return;
+        const wide = matchMedia('(min-width: 768px)').matches;
+        if (wide) { f.style.height = '4px'; f.style.width = `calc(${pct}% * .75)`; }
+        else { f.style.width = '4px'; f.style.height = `calc((100% - 56px) * ${pct / 100})`; }
+      };
+      requestAnimationFrame(() => requestAnimationFrame(fill));
+      window.onresize = fill;
       result.hidden = false;
     }
 
@@ -685,28 +902,34 @@
       if (o.status !== 'For Payment') { box.hidden = true; return; }
       box.hidden = false;
       box.innerHTML = o.paymentSubmitted
-        ? '<p class="text-body-xs text-primary text-center"><b>Payment screenshot received.</b> Jin will confirm it soon.</p>'
-        : `<h2 class="font-headline text-headline-sm text-primary">Send your payment proof</h2>
-           <input type="text" id="trkRef" maxlength="30" placeholder="GCash reference number" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs">
-           <input type="file" id="trkFile" accept="image/*" class="w-full text-body-xs text-primary file:mr-2 file:px-3 file:py-1 file:rounded-full file:border-2 file:border-primary file:bg-white file:text-primary">
-           <button type="button" id="trkPayBtn" class="self-center bg-primary text-on-primary px-6 py-1.5 rounded-full font-headline text-body-md disabled:opacity-60">Send</button>
-           <p id="trkPayMsg" class="text-body-xs font-bold text-center" role="status"></p>`;
+        ? '<h3 class="font-headline text-headline-md text-primary">Payment received</h3><p class="text-body-sm text-primary">Jin will check your screenshot and start baking.</p>'
+        : `<h3 class="font-headline text-headline-md text-primary">Send your payment proof</h3>
+           <p class="text-body-sm text-primary/90">Paid already? Add the GCash reference number and a screenshot of the receipt.</p>
+           <input type="text" id="trkRef" maxlength="30" placeholder="GCash reference number" class="field">
+           <label for="trkFile" class="h-12 rounded-full border-2 border-dashed border-primary bg-surface hover:bg-surface-variant cursor-pointer flex items-center gap-2 px-4 text-body-sm text-primary">
+             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add_photo_alternate</span><span id="trkFileName" class="truncate">Choose a photo</span></label>
+           <input type="file" id="trkFile" accept="image/*" class="sr-only">
+           <button type="button" id="trkPayBtn" class="btn-solid self-start bg-primary text-on-primary px-7 h-12 rounded-full font-headline text-headline-sm disabled:opacity-60">Send proof</button>
+           <p id="trkPayMsg" class="text-body-sm font-bold" role="status"></p>`;
+      const tf = $('#trkFile');
+      if (tf) tf.onchange = () => { $('#trkFileName').textContent = tf.files[0] ? tf.files[0].name : 'Choose a photo'; };
       const btnP = $('#trkPayBtn');
       if (!btnP) return;
       btnP.onclick = async () => {
         const msg = $('#trkPayMsg');
         const ref = ($('#trkRef').value || '').replace(/\s/g, '');
         const f = $('#trkFile').files[0];
-        msg.className = 'text-body-xs font-bold text-center text-[#B3261E]';
+        msg.className = 'text-body-sm font-bold text-danger';
         if (!/^[A-Za-z0-9-]{4,30}$/.test(ref)) { msg.textContent = 'Enter the reference number from your receipt.'; return; }
         if (!f) { msg.textContent = 'Attach the screenshot of your payment.'; return; }
-        btnP.disabled = true; msg.className = 'text-body-xs font-bold text-center text-primary'; msg.textContent = 'Uploading…';
+        btnP.disabled = true; msg.className = 'text-body-sm font-bold text-primary'; msg.textContent = 'Uploading…';
         try {
           const res = await OrijinAPI.submitPayment(o.orderId, emIn.value.trim(), { ref: ref, image: await toUploadImage(f) });
-          if (!res.ok) { msg.className = 'text-body-xs font-bold text-center text-[#B3261E]'; msg.textContent = res.error; return; }
+          if (!res.ok) { msg.className = 'text-body-sm font-bold text-danger'; msg.textContent = res.error; return; }
           o.paymentSubmitted = true; drawPayBox(o);
+          if (window.OrijinUI) OrijinUI.toast('Payment proof sent. Jin will confirm it soon.');
         } catch (err) {
-          msg.className = 'text-body-xs font-bold text-center text-[#B3261E]';
+          msg.className = 'text-body-sm font-bold text-danger';
           msg.textContent = err && err.message ? err.message : 'Upload failed. Please try again.';
         } finally { btnP.disabled = false; }
       };
