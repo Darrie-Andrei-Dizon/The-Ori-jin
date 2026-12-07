@@ -52,6 +52,8 @@ const Cart = {
   },
   save(items) {
     try { localStorage.setItem('orijin_cart', JSON.stringify(items)); } catch (e) {}
+    // Tell the page (header bubble, cart drawer, menu cards) that the cart changed
+    try { window.dispatchEvent(new CustomEvent('orijin:cart')); } catch (e) {}
   },
   add(id, qty = 1) {
     const items = Cart.get();

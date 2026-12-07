@@ -1,277 +1,157 @@
-<!DOCTYPE html><html lang="en"><head>
+<!DOCTYPE html>
+<html lang="en">
+<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Check out — Orijin Pastries</title>
+  <title>Check out – ORIJIN</title>
+  <meta name="description" content="Place your ORIJIN order.">
+  <meta name="theme-color" content="#084BAC">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ORIJIN">
+  <meta property="og:title" content="Check out – ORIJIN">
+  <meta property="og:description" content="Place your ORIJIN order.">
+  <meta property="og:image" content="https://darrie-andrei-dizon.github.io/The-Ori-jin/images/hero.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23084BAC'/%3E%3Ctext x='32' y='45' font-family='Arial Black,Arial' font-weight='900' font-size='36' text-anchor='middle' fill='%23FFF2A3'%3EO%3C/text%3E%3C/svg%3E">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
-globalThis.tailwind = globalThis.tailwind || {};
-globalThis.tailwind.config = {
-  darkMode: 'class',
-  theme: {
-    extend: {
-      colors: {
-        'primary': '#084BAC',
-        'on-primary': '#FFFFFF',
-        'secondary': '#FFF2A3',
-        'on-secondary': '#084BAC',
-        'surface': '#FFFDF6',
-        'on-surface': '#084BAC',
-        'surface-variant': '#FFF8D6',
-        'on-surface-variant': '#084BAC',
-        'outline': '#084BAC',
-        'outline-light': '#7EA4E3',
-        'light-primary': '#084BAC',
-        'light-on-primary': '#FFFFFF',
-        'light-secondary': '#FFF2A3',
-        'light-on-secondary': '#084BAC',
-        'light-surface': '#FFFDF6',
-        'light-on-surface': '#084BAC',
-        'light-surface-variant': '#FFF8D6',
-        'light-on-surface-variant': '#084BAC',
-        'light-outline': '#084BAC',
-        'dark-primary': '#7EA4E3',
-        'dark-on-primary': '#031F4D',
-        'dark-secondary': '#FFF2A3',
-        'dark-on-secondary': '#084BAC',
-        'dark-surface': '#0A192F',
-        'dark-on-surface': '#E8F0FE',
-        'dark-surface-variant': '#132D56',
-        'dark-on-surface-variant': '#E8F0FE',
-        'dark-outline': '#7EA4E3',
-      },
-      borderRadius: {
-        'sm': '8px',
-        'DEFAULT': '12px',
-        'md': '16px',
-        'lg': '24px',
-        'xl': '32px',
-        'full': '9999px',
-      },
-      spacing: {
-        'gutter-xs': '4px',
-        'gutter-sm': '8px',
-        'gutter-md': '16px',
-        'gutter-lg': '24px',
-        'gutter-xl': '32px',
-        'section': '40px',
-        'page-margin': '16px',
-      },
-      fontFamily: {
-        'display': ['"Boogaloo"', 'sans-serif'],
-        'headline': ['"Boogaloo"', 'sans-serif'],
-        'title': ['"Capriola"', 'sans-serif'],
-        'body': ['"Capriola"', 'sans-serif'],
-        'label': ['"Capriola"', 'sans-serif'],
-      },
-      fontSize: {
-        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '0px', fontWeight: '400' }],
-        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-xl': ['36px', { lineHeight: '42px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-xl-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
-        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
-        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
-        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
-        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-xs': ['11px', { lineHeight: '15px', letterSpacing: '0px', fontWeight: '400' }],
-        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
-        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
-        'label-sm': ['10px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '600' }],
-      },
-      transitionDuration: {
-        'state-change': '120ms',
-        'surface-enter': '200ms',
-      },
-      transitionDelay: {
-        'state-change': '0ms',
-        'surface-enter': '0ms',
-      },
-      transitionTimingFunction: {
-        'state-change': 'ease-out',
-        'surface-enter': 'cubic-bezier(0, 0, 0.2, 1)',
-      },
-    },
-  },
-};
-if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
-</script>
-  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&amp;family=Capriola&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
-  <style>
-    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
-    .halftone-bg {
-      background-image: radial-gradient(#084BAC 1.2px, transparent 1.2px);
-      background-size: 8px 8px;
-    }
-  </style>
+  <script src="theme.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&family=Capriola&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0..1,0&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="ui.css">
 </head>
-<body class="bg-surface text-on-surface font-body antialiased min-h-[884px]" data-stitch-vh="min-h-[884px]===min-h-screen">
-  <div class="w-full max-w-[420px] mx-auto min-h-[884px] bg-surface flex flex-col shadow-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
-    
-    <!-- Top Header -->
-    <header class="bg-surface px-4 py-3 border-b border-primary/10 flex items-center justify-between sticky top-0 z-30">
-      <a href="index.html" class="flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md">
-        <span class="font-headline text-headline-lg tracking-wider text-primary">ORIJIN</span>
-      </a>
-      <a href="menu.html" class="font-title text-body-xs text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-primary rounded">
-        Keep shopping ?
-      </a>
-    </header>
+<body class="bg-surface text-primary font-body antialiased min-h-screen flex flex-col">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] bg-secondary text-primary px-4 py-2 rounded-full font-title">Skip to content</a>
+  <div data-site-header></div>
 
-    <main class="flex-1 flex flex-col">
-      <!-- Check out Banner -->
-      <section class="bg-secondary/70 px-5 pt-6 pb-5 relative overflow-hidden">
-        <div class="absolute -right-4 -bottom-4 w-32 h-32 halftone-bg opacity-30 rounded-full pointer-events-none"></div>
-        <h1 class="font-headline text-display-lg-mobile text-primary leading-tight">
-          Check out
-        </h1>
-        <p class="text-body-xs text-primary italic mt-0.5">
-          ready to grab your treat?
-        </p>
-      </section>
+  <main id="main" class="flex-1">
+    <section class="relative overflow-hidden bg-secondary border-b-2 border-primary/10">
+      <div class="absolute -right-8 -top-12 w-72 h-72 halftone halftone-fade opacity-40 pointer-events-none" aria-hidden="true"></div>
+      <div class="relative max-w-shop mx-auto px-5 py-8 md:py-10">
+        <a href="menu.html" class="inline-flex items-center gap-1 text-body-sm font-title underline underline-offset-4">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>Keep shopping</a>
+        <h1 class="mt-3 font-display text-display-lg md:text-[60px] md:leading-[60px] text-primary">Check out</h1>
+        <p class="mt-1 text-body-md text-primary/90">Three quick steps, then Jin starts on your order.</p>
+      </div>
+    </section>
 
-      <div class="px-4 py-5 flex flex-col gap-4">
-        <!-- 1. Your Details Panel -->
-        <section class="border-2 border-primary rounded-3xl p-4 bg-surface flex flex-col gap-3">
-          <h2 class="font-headline text-headline-md text-primary">Your Details</h2>
-          
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <span class="block text-body-xs text-primary italic mb-1">Full Name</span>
-              <input type="text" id="nameInput" name="name" autocomplete="name" maxlength="80" placeholder="Full Name" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              <p data-error-for="name" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
-            </div>
-            <div>
-              <span class="block text-body-xs text-primary italic mb-1">Mobile Number</span>
-              <input type="tel" id="mobileInput" name="mobile" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="09XX XXX XXXX" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              <p data-error-for="mobile" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
-            </div>
-          </div>
-
-          <div>
-            <span class="block text-body-xs text-primary italic mb-1">Email (for your confirmation)</span>
-            <input type="email" id="emailInput" name="email" autocomplete="email" maxlength="120" placeholder="youremail@email.com" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              <p data-error-for="email" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
-          </div>
-
-          <div class="bg-surface-variant/50 rounded-2xl px-3 py-2 text-body-xs text-primary flex flex-col gap-1.5">
-
-            <p><b>Your privacy:</b> we only use your name, mobile, email and address to prepare your order and contact you about it. Your payment screenshot is seen only by the owner. We never share or sell your details.</p>
-
-            <label class="flex items-start gap-2 cursor-pointer">
-
-              <input type="checkbox" id="consentInput" class="mt-0.5 rounded border-2 border-primary text-primary focus:ring-primary">
-
-              <span>I agree to the use of my details for this order.</span>
-
+    <div class="max-w-shop mx-auto w-full px-5 py-8 grid lg:grid-cols-[1fr_400px] gap-6 lg:gap-10 items-start">
+      <div class="flex flex-col gap-6">
+        <!-- 1. Details -->
+        <section class="rounded-3xl border-2 border-primary bg-surface p-5 md:p-7">
+          <h2 class="flex items-center gap-3 font-headline text-headline-lg text-primary">
+            <span class="w-9 h-9 rounded-full bg-primary text-secondary flex items-center justify-center text-headline-md">1</span>Your details</h2>
+          <div class="mt-5 grid sm:grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-title text-body-sm">Full name</span>
+              <input type="text" id="nameInput" name="name" autocomplete="name" maxlength="80" placeholder="Juan dela Cruz" class="field">
+              <p data-error-for="name" class="hidden text-body-xs text-danger font-bold" role="alert"></p>
             </label>
-
-            <p data-error-for="consent" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
-
+            <label class="flex flex-col gap-1.5">
+              <span class="font-title text-body-sm">Mobile number</span>
+              <input type="tel" id="mobileInput" name="mobile" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="0917 123 4567" class="field">
+              <p data-error-for="mobile" class="hidden text-body-xs text-danger font-bold" role="alert"></p>
+            </label>
+            <label class="flex flex-col gap-1.5 sm:col-span-2">
+              <span class="font-title text-body-sm">Email <span class="font-body text-primary/70">(for your confirmation)</span></span>
+              <input type="email" id="emailInput" name="email" autocomplete="email" maxlength="120" placeholder="you@email.com" class="field">
+              <p data-error-for="email" class="hidden text-body-xs text-danger font-bold" role="alert"></p>
+            </label>
           </div>
         </section>
 
-        <!-- 2. Delivery or Pick-up Panel -->
-        <section class="border-2 border-primary rounded-3xl p-4 bg-surface flex flex-col gap-3">
-          <h2 class="font-headline text-headline-md text-primary">Delivery or Pick-up</h2>
-          
-          <!-- Segmented Toggle -->
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-mode="Delivery" aria-pressed="true" class="bg-primary text-on-primary py-2 px-3 rounded-full font-headline text-body-md flex items-center justify-center gap-2 active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">
-              <span class="w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center">
-                <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
-              </span>
-              <span>Delivery</span>
-            </button>
-            <button type="button" data-mode="Pickup" aria-pressed="false" class="border-2 border-primary text-primary py-2 px-3 rounded-full font-headline text-body-md flex items-center justify-center gap-2 bg-surface active:scale-95 transition-transform focus-visible:ring-2 focus-visible:ring-primary">
-              <span class="w-3.5 h-3.5 rounded-full border-2 border-primary"></span>
-              <span>Pick-up</span>
-            </button>
+        <!-- 2. Delivery or pick-up -->
+        <section class="rounded-3xl border-2 border-primary bg-surface p-5 md:p-7">
+          <h2 class="flex items-center gap-3 font-headline text-headline-lg text-primary">
+            <span class="w-9 h-9 rounded-full bg-primary text-secondary flex items-center justify-center text-headline-md">2</span>Delivery or pick-up</h2>
+          <div class="mt-5 grid grid-cols-2 gap-3" role="group" aria-label="Delivery or pick-up">
+            <button type="button" data-mode="Delivery" aria-pressed="true">Delivery</button>
+            <button type="button" data-mode="Pickup" aria-pressed="false">Pick-up</button>
           </div>
-
-          <div>
-            <label for="dateInput" id="dateLabel" class="block text-body-xs text-primary italic mb-1">Delivery date</label>
-            <select id="dateInput" name="fulfillmentDate" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              <option value="">Loading dates…</option>
-            </select>
-            <p id="cutoffNote" class="text-body-xs text-primary mt-1"></p>
-            <p data-error-for="date" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
+          <div class="mt-5 grid sm:grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1.5">
+              <span id="dateLabel" class="font-title text-body-sm">Delivery date</span>
+              <select id="dateInput" name="fulfillmentDate" class="field pr-10">
+                <option value="">Loading dates…</option>
+              </select>
+              <p id="cutoffNote" class="text-body-xs text-primary/75"></p>
+              <p data-error-for="date" class="hidden text-body-xs text-danger font-bold" role="alert"></p>
+            </label>
+            <label id="addressField" class="flex flex-col gap-1.5">
+              <span class="font-title text-body-sm">Delivery address</span>
+              <input type="text" id="addressInput" name="address" autocomplete="street-address" placeholder="Street, barangay, city" class="field">
+              <p data-error-for="address" class="hidden text-body-xs text-danger font-bold" role="alert"></p>
+            </label>
           </div>
-
-          <div id="addressField">
-            <span class="block text-body-xs text-primary italic mb-1">Delivery Address</span>
-            <input type="text" id="addressInput" name="address" autocomplete="street-address" placeholder="Street, Barangay, City" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-              <p data-error-for="address" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
-          </div>
-
-          <div class="bg-secondary/60 rounded-xl p-2.5 text-body-xs text-primary leading-tight">
-            Delivery adds a courier fee to your total. Prefer not to pay it? Switch to pick-up and no address is needed.
-          </div>
+          <p id="modeNote" class="mt-4 text-body-sm text-primary/80 bg-tint rounded-2xl px-4 py-3"></p>
+          <label class="mt-4 flex flex-col gap-1.5">
+            <span class="font-title text-body-sm">Notes for Jin <span class="font-body text-primary/70">(optional)</span></span>
+            <textarea id="notesInput" maxlength="300" rows="2" placeholder="A message on the box, allergies, or pick-up time" class="field !h-auto !rounded-2xl py-3"></textarea>
+          </label>
         </section>
 
-        <!-- 3. Payment Panel -->
-        <section class="border-2 border-primary rounded-3xl p-4 bg-surface flex flex-col gap-3">
-          <h2 class="font-headline text-headline-md text-primary">Payment</h2>
-          <div class="border-2 border-dashed border-primary rounded-2xl py-4 px-4 bg-surface-variant/40 flex flex-col gap-1.5">
-            <span class="font-title text-body-xs text-primary font-bold">How to pay</span>
-            <p id="paymentInfo" class="text-body-xs text-primary">Loading payment details…</p>
-            <p class="text-body-xs text-primary italic">Your order is saved as <b>For Payment</b>. We start baking once Jin confirms your payment.</p>
+        <!-- 3. Payment -->
+        <section class="rounded-3xl border-2 border-primary bg-surface p-5 md:p-7">
+          <h2 class="flex items-center gap-3 font-headline text-headline-lg text-primary">
+            <span class="w-9 h-9 rounded-full bg-primary text-secondary flex items-center justify-center text-headline-md">3</span>Payment</h2>
+          <div class="mt-5 rounded-2xl bg-secondary border-2 border-primary/20 p-4">
+            <p class="font-title text-body-sm">How to pay</p>
+            <p id="paymentInfo" class="mt-1 text-body-md">Loading payment details…</p>
+            <div id="payCopy" class="mt-3 flex flex-wrap gap-2"></div>
+            <p class="mt-3 text-body-xs text-primary/80">Your order is saved as <b>For Payment</b>. Jin starts baking once your payment is confirmed.</p>
           </div>
-          <div class="flex flex-col gap-2">
-            <p class="text-body-xs text-primary"><b>Already paid?</b> Add your reference number and screenshot. You can also send them later from the tracking page.</p>
-            <div>
-              <label for="payRef" class="block text-body-xs text-primary italic mb-1">Reference number</label>
-              <input type="text" id="payRef" name="paymentRef" maxlength="30" autocomplete="off" placeholder="e.g. 1012 345 678901" class="w-full px-3 py-1.5 rounded-full border-2 border-primary bg-white text-primary text-body-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-            </div>
-            <div>
-              <label for="payFile" class="block text-body-xs text-primary italic mb-1">Payment screenshot</label>
-              <input type="file" id="payFile" accept="image/*" class="w-full text-body-xs text-primary file:mr-2 file:px-3 file:py-1 file:rounded-full file:border-2 file:border-primary file:bg-white file:text-primary">
-              <img id="payPreview" alt="Payment screenshot preview" hidden class="mt-2 w-24 h-24 object-cover rounded-xl border border-primary/30">
-            </div>
-            <p data-error-for="payment" class="hidden text-body-xs font-bold text-[#B3261E] mt-1" role="alert"></p>
-          </div>
-        </section>
-
-        <!-- 4. Order Summary Panel (Blue background) -->
-        <section class="bg-primary text-on-primary rounded-3xl p-4 flex flex-col gap-4 shadow-md">
-          <h2 class="font-headline text-headline-lg text-secondary">Order Summary</h2>
-          
-          <div id="summaryItems" class="flex flex-col gap-3">
-            <p class="text-body-xs text-white/90 italic">Loading your cart…</p>
-          </div>
-
-          <div class="border-t border-white/20 pt-3 flex flex-col gap-1.5 text-body-xs">
-            <div class="flex justify-between text-white/90">
-              <span>Subtotal</span>
-              <span id="summarySubtotal" class="font-title font-semibold">₱ 0</span>
-            </div>
-            <div class="flex justify-between text-white/90">
-              <span>Delivery Fee</span>
-              <span id="summaryFee" class="font-title font-semibold">₱ 0</span>
-            </div>
-            <div class="flex justify-between text-body-lg font-headline text-white pt-2 border-t border-white/20">
-              <span class="text-headline-md">Total</span>
-              <span id="summaryTotal" class="text-headline-lg text-secondary">₱ 0</span>
+          <p class="mt-5 text-body-sm"><b>Already paid?</b> Add your reference number and screenshot now, or send them later from the tracking page.</p>
+          <div class="mt-3 grid sm:grid-cols-2 gap-4">
+            <label class="flex flex-col gap-1.5">
+              <span class="font-title text-body-sm">Reference number</span>
+              <input type="text" id="payRef" name="paymentRef" maxlength="30" autocomplete="off" placeholder="1012 345 678901" class="field">
+            </label>
+            <div class="flex flex-col gap-1.5">
+              <span class="font-title text-body-sm">Payment screenshot</span>
+              <label for="payFile" class="h-12 rounded-full border-2 border-dashed border-primary bg-surface hover:bg-secondary/60 cursor-pointer flex items-center gap-2 px-4 text-body-sm">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">add_photo_alternate</span>
+                <span id="payFileName" class="truncate">Choose a photo</span>
+              </label>
+              <input type="file" id="payFile" accept="image/*" class="sr-only">
             </div>
           </div>
+          <img id="payPreview" alt="Your payment screenshot" hidden class="mt-3 max-h-48 rounded-2xl border-2 border-primary object-contain bg-white">
+          <p data-error-for="payment" class="hidden mt-2 text-body-xs text-danger font-bold" role="alert"></p>
 
-          <button type="button" id="placeOrderBtn" class="w-full bg-secondary text-on-secondary py-3 px-6 rounded-full font-headline text-headline-sm text-center shadow-md active:scale-95 transition-transform hover:opacity-95 focus-visible:ring-2 focus-visible:ring-secondary disabled:opacity-60 disabled:cursor-wait">
-            Pay and place order
-          </button>
-          <p id="formError" class="hidden bg-white text-[#B3261E] text-body-xs font-bold rounded-2xl px-3 py-2" role="alert"></p>
-
-          <p class="text-body-xs text-white/90 italic text-center text-balance">
-            If payment fails, your order stays on hold and you can try again
-          </p>
+          <div class="mt-6 rounded-2xl bg-tint p-4 text-body-xs text-primary/90">
+            <p><b>Your privacy:</b> we only use your name, mobile, email and address to prepare your order and contact you about it. Your payment screenshot is seen only by Jin. We never share or sell your details.</p>
+            <label class="mt-3 flex items-start gap-2.5 cursor-pointer text-body-sm">
+              <input type="checkbox" id="consentInput" class="mt-0.5 w-5 h-5 rounded border-2 border-primary text-primary focus:ring-primary">
+              <span>I agree to the use of my details for this order.</span>
+            </label>
+            <p data-error-for="consent" class="hidden mt-1 text-body-xs text-danger font-bold" role="alert"></p>
+          </div>
         </section>
       </div>
-    </main>
-  </div>
 
-
+      <!-- Summary -->
+      <aside id="summaryCard" class="on-blue lg:sticky lg:top-24 rounded-3xl bg-primary text-on-primary p-5 md:p-6 shadow-lift scroll-mt-24">
+        <h2 class="font-headline text-headline-lg">Order summary</h2>
+        <div id="summaryItems" class="mt-4 flex flex-col gap-4"></div>
+        <div class="mt-5 pt-4 border-t-2 border-dashed border-on-primary/30 flex flex-col gap-1.5 text-body-sm">
+          <div class="flex justify-between"><span>Subtotal</span><span id="summarySubtotal">₱ 0</span></div>
+          <div class="flex justify-between"><span id="feeLabel">Delivery fee</span><span id="summaryFee">₱ 0</span></div>
+          <div class="flex justify-between items-baseline pt-2">
+            <span class="font-headline text-headline-md">Total</span>
+            <span id="summaryTotal" class="font-headline text-[34px] leading-none text-secondary">₱ 0</span>
+          </div>
+        </div>
+        <p id="formError" class="hidden mt-4 rounded-2xl bg-secondary text-primary px-4 py-3 text-body-sm font-bold" role="alert"></p>
+        <button type="button" id="placeOrderBtn" class="mt-5 w-full rounded-full bg-secondary text-primary py-4 font-headline text-headline-md disabled:opacity-70 transition-transform active:translate-y-0.5" style="box-shadow:0 4px 0 0 #06357A">
+          Place order
+        </button>
+        <p class="mt-3 text-body-xs text-on-primary/80 text-center">You'll get an order number and a confirmation email.</p>
+      </aside>
+    </div>
+  </main>
+  <div data-site-footer></div>
   <script src="api.js"></script>
+  <script src="ui.js"></script>
   <script src="shop.js"></script>
-</body></html>
+</body>
+</html>
