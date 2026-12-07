@@ -9,11 +9,13 @@ This is your online pastry shop. Customers see your menu on the website. You run
 
 Anything you change in the Sheet shows on the website the next time a customer opens or refreshes the page. There's no save or publish button: Google Sheets saves by itself.
 
-The Sheet has three tabs at the bottom:
+The Sheet has five tabs at the bottom:
 
-- **Products** is your menu.
-- **Orders** is where customer orders arrive.
-- **Settings** holds your delivery fee, payment instructions and notification email.
+- **Dashboard** is your overview: payment proofs to check, what to bake each day, and every order by status.
+- **Products** is your menu. Hover over a column title for tips.
+- **Orders** is where customer orders arrive. The Status cell changes color as the order moves along.
+- **Settings** holds your delivery fee, dates and payment instructions. Edit the yellow **Value** cells; the gray column explains each one.
+- **How to use** is a one-page guide. You can also open it from **ORIJIN → Open the guide**.
 
 ---
 
@@ -134,7 +136,7 @@ The **Dashboard** tab shows all orders **grouped by status**, and a **To bake by
 
 ## Shop settings
 
-In the **Settings** tab, edit the **Value** column only:
+In the **Settings** tab, edit the yellow **Value** column only. The **What it does** column repeats these notes:
 
 | Key | What it does |
 | --- | --- |
